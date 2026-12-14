@@ -26,9 +26,12 @@ ROOT = 0x0000
 FEATURE_SET = 0x0001
 DEVICE_INFORMATION = 0x0003
 DEVICE_NAME = 0x0005
+ADJUSTABLE_DPI = 0x2201
+ONBOARD_PROFILES = 0x8100
 
-# (feature id, function) pairs v0.1 may send. All are getters; anything else
-# is refused before a byte is written (SPEC §4 v0.1, scope 4).
+# (feature id, function) pairs that only read. Anything not here or in
+# SETTERS is refused before a byte is written (SPEC §4 v0.1 scope 4, v0.3
+# scope 2).
 ALLOWED = frozenset({
     (ROOT, 0),                # getFeature
     (ROOT, 1),                # getProtocolVersion
@@ -40,6 +43,19 @@ ALLOWED = frozenset({
     (DEVICE_NAME, 0),         # getCount
     (DEVICE_NAME, 1),         # getDeviceName
     (DEVICE_NAME, 2),         # getType
+    (ADJUSTABLE_DPI, 0),      # getSensorCount
+    (ADJUSTABLE_DPI, 1),      # getSensorDpiList
+    (ADJUSTABLE_DPI, 2),      # getSensorDpi
+    (ONBOARD_PROFILES, 0),    # getProfilesDescription
+    (ONBOARD_PROFILES, 2),    # getOnboardMode
+    (ONBOARD_PROFILES, 4),    # getCurrentProfile
+    (ONBOARD_PROFILES, 5),    # memoryRead
+})
+
+# Pairs that change the mouse. Sent only through request(..., write=True).
+# Nothing here touches flash or the onboard mode (v0.3).
+SETTERS = frozenset({
+    (ADJUSTABLE_DPI, 3),      # setSensorDpi: live, lost at power-off
 })
 
 HIDPP20_ERRORS = {
@@ -119,10 +135,17 @@ class Transport:
         self.clock = clock
         self.indexes = {ROOT: 0}
 
-    def request(self, feature_id, function, params=b""):
-        """Call `function` of `feature_id` and return the 16 reply params."""
-        if (feature_id, function) not in ALLOWED:
-            raise NotAllowed("feature 0x%04X function %d is not allowed" % (feature_id, function))
+    def request(self, feature_id, function, params=b"", write=False):
+        """Call `function` of `feature_id` and return the 16 reply params.
+
+        A setter needs write=True, and a getter must not have it: a write is
+        never a side effect of reading, nor a read mislabelled.
+        """
+        pair = (feature_id, function)
+        if write and pair not in SETTERS:
+            raise NotAllowed("feature 0x%04X function %d is not an allowed write" % pair)
+        if not write and pair not in ALLOWED:
+            raise NotAllowed("feature 0x%04X function %d is not allowed" % pair)
         index = self.feature_index(feature_id)
         return self._exchange(index, feature_id, function, params)
 

@@ -109,6 +109,54 @@ BarWidget {
     root.setupError = ""
   }
 
+  // DPI (v0.3): the card asks, the widget writes once the user pauses, so
+  // stepping through values sends one write, not one per step.
+  property int pendingDpi: 0
+  property string dpiError: ""
+
+  function requestDpi(value) {
+    root.dpiError = ""
+    root.pendingDpi = value
+    dpiDebounce.restart()
+  }
+
+  function applyDpi(output) {
+    var data = parseJson(output)
+    var wanted = root.pendingDpi
+    if (data && data.current !== undefined && data.error === undefined) {
+      var next = JSON.parse(JSON.stringify(root.info))
+      if (next.dpi) next.dpi.current = data.current
+      root.info = next
+    } else {
+      root.dpiError = data && data.message ? String(data.message).slice(0, 200) : "no answer from bin/mouse dpi"
+    }
+    // A newer value asked for while this one was being written goes next.
+    if (dpiProcess.sentValue !== wanted) dpiDebounce.restart()
+    else root.pendingDpi = 0
+  }
+
+  Timer {
+    id: dpiDebounce
+    interval: 400
+    onTriggered: {
+      if (!root.live || root.pendingDpi <= 0) return
+      if (dpiProcess.running) { restart(); return }
+      dpiProcess.sentValue = root.pendingDpi
+      dpiProcess.running = true
+    }
+  }
+
+  Process {
+    id: dpiProcess
+    property int sentValue: 0
+    running: false
+    command: ["python3", "-I", "-B", root.mouseBin, "dpi", "set", String(sentValue), "--json"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: root.applyDpi(text)
+    }
+  }
+
   function runSetup() {
     if (!root.live || setupProcess.running) return
     root.setupError = ""
@@ -355,6 +403,10 @@ BarWidget {
         : strings.t("tooltip.absent")
       onCopySetupRequested: if (!copyProcess.running) copyProcess.running = true
       onSetupRequested: root.runSetup()
+      pendingDpi: root.pendingDpi
+      dpiBusy: dpiProcess.running
+      dpiError: root.dpiError
+      onDpiRequested: function(value) { root.requestDpi(value) }
     }
   }
 }

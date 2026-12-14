@@ -16,12 +16,10 @@ the popup through polkit, `install.sh`, clean uninstall, a `SKILL.md` kept
 in the plugin folder (not installed globally), and a `showPercent` option
 to hide the percentage (hover shows it).
 
-### v0.3: DPI
-- Read sensor DPI list and current DPI (feature `0x2201` v1, present on the
-  G Pro per the v0.1 probe).
-- Change DPI from the popup (presets plus a slider in the mouse's steps).
-- Handle onboard-profile mode (`0x8100`): settings applied in host mode, or
-  written to the active profile. Decide after probing.
+### v0.3: live DPI
+Specced: `SPEC.md` §4. Set DPI from the popup or `mouse dpi set`, at once,
+without writing to the mouse's memory. Editing the stored levels moves to
+v0.7.
 
 ### v0.4: report rate
 - Read/set polling rate (`0x8060` v0, present): 125 / 250 / 500 / 1000 Hz.
@@ -37,7 +35,9 @@ to hide the percentage (hover shows it).
 - Connected / disconnected toast.
 
 ### v0.7: buttons and profiles
-- Remap buttons, switch onboard profiles. Scope decided after v0.3.
+- Edit the onboard profile: its 5 DPI levels (flash write, with CRC),
+  report rate, buttons; switch profiles. The G Pro keeps a factory profile
+  as a fallback. Scope decided after v0.3.
 
 ### v1.0: other mice
 - Capabilities fully driven by the feature table; `devices/` for quirks.

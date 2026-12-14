@@ -33,6 +33,12 @@ class FakeMouse:
         self.silent = False
         self.offline = False       # answer like the receiver when the mouse is off
         self.errors = {}           # (index, function) -> HID++ 2.0 error code
+        self.dpi = 1600
+        self.dpi_list = bytes.fromhex("0064e0326400")   # 100-25600 step 50
+        self.onboard_mode = 1
+        self.profile = bytes.fromhex("010100900120034006800c0019ffffff")
+        self.dpi_writes = []
+        self.ignore_dpi_writes = False
 
     # Transport interface -------------------------------------------------
     def write(self, data):
@@ -89,6 +95,26 @@ class FakeMouse:
             return self.name[p[0]:p[0] + 16]
         if fid == 0x0005 and function == 2:
             return bytes([3])
+        if fid == 0x2201 and function == 0:
+            return bytes([1])
+        if fid == 0x2201 and function == 1:
+            return bytes([0]) + self.dpi_list
+        if fid == 0x2201 and function == 2:
+            return bytes([0, self.dpi >> 8, self.dpi & 0xFF, 0x03, 0x20])
+        if fid == 0x2201 and function == 3:
+            value = (p[1] << 8) | p[2]
+            self.dpi_writes.append(value)
+            if not self.ignore_dpi_writes:
+                self.dpi = value
+            return bytes([0, p[1], p[2]])
+        if fid == 0x8100 and function == 0:
+            return bytes.fromhex("010301050108100000ff0a04")
+        if fid == 0x8100 and function == 2:
+            return bytes([self.onboard_mode])
+        if fid == 0x8100 and function == 4:
+            return bytes([0, 1])
+        if fid == 0x8100 and function == 5:
+            return self.profile if (p[0], p[1], p[2], p[3]) == (0, 1, 0, 0) else b"\xff" * 16
         return b""
 
 

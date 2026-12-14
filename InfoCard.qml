@@ -22,6 +22,33 @@ Column {
 
   signal copySetupRequested()
   signal setupRequested()
+  signal dpiRequested(int value)
+
+  // DPI (v0.3). pendingDpi is what the user is stepping to; the widget
+  // writes it once they pause.
+  property int pendingDpi: 0
+  property bool dpiBusy: false
+  property string dpiError: ""
+  readonly property var dpiInfo: root.info && root.info.dpi ? root.info.dpi : null
+  readonly property var dpiRange: {
+    var s = root.dpiInfo && root.dpiInfo.supported ? root.dpiInfo.supported : []
+    for (var i = 0; i < s.length; i++) if (s[i].step) return s[i]
+    return null
+  }
+  readonly property var dpiLevels: {
+    var o = root.dpiInfo && root.dpiInfo.onboard ? root.dpiInfo.onboard.levels : []
+    var out = []
+    for (var i = 0; i < (o ? o.length : 0); i++) if (o[i]) out.push(o[i])
+    return out
+  }
+  readonly property int dpiShown: root.pendingDpi > 0 ? root.pendingDpi : (root.dpiInfo ? root.dpiInfo.current : 0)
+
+  function stepDpi(direction) {
+    if (!root.dpiRange || root.dpiBusy) return
+    var next = root.dpiShown + direction * root.dpiRange.step
+    next = Math.max(root.dpiRange.min, Math.min(root.dpiRange.max, next))
+    if (next !== root.dpiShown) root.dpiRequested(next)
+  }
 
   readonly property bool settingUp: root.infoState === "settingup"
   readonly property bool inSetup: root.infoState === "setup" || root.settingUp
@@ -88,6 +115,89 @@ Column {
       ? strings.t("card.firmware").arg(String(root.mainFirmware.name) + " " + String(root.mainFirmware.version))
           .arg(String(root.mainFirmware.build)).arg(String(root.info.protocol || "?"))
       : ""
+  }
+
+  // DPI (v0.3) -------------------------------------------------------------
+  Item {
+    visible: root.infoState === "ok" && root.dpiInfo !== null
+    width: root.width
+    height: Style.space(8)
+  }
+
+  Row {
+    visible: root.infoState === "ok" && root.dpiInfo !== null
+    spacing: Style.space(8)
+
+    Line {
+      width: implicitWidth
+      anchors.verticalCenter: parent.verticalCenter
+      text: strings.t("dpi.label")
+      font.bold: true
+    }
+
+    Button {
+      text: "\u2212"
+      bordered: true
+      enabled: !root.dpiBusy && root.dpiRange !== null && root.dpiShown > root.dpiRange.min
+      foreground: root.foreground
+      tooltipText: strings.t("dpi.down")
+      onClicked: root.stepDpi(-1)
+    }
+
+    Line {
+      id: dpiValue
+      width: Style.space(64)
+      horizontalAlignment: Text.AlignHCenter
+      anchors.verticalCenter: parent.verticalCenter
+      text: Commons.I18n.formatNumber(root.dpiShown)
+      font.pixelSize: Style.font.subtitle + Style.space(4)
+      font.bold: true
+      opacity: root.dpiBusy ? 0.6 : 1
+
+      WheelHandler {
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        onWheel: function(event) { root.stepDpi(event.angleDelta.y > 0 ? 1 : -1) }
+      }
+    }
+
+    Button {
+      text: "+"
+      bordered: true
+      enabled: !root.dpiBusy && root.dpiRange !== null && root.dpiShown < root.dpiRange.max
+      foreground: root.foreground
+      tooltipText: strings.t("dpi.up")
+      onClicked: root.stepDpi(1)
+    }
+  }
+
+  Flow {
+    visible: root.infoState === "ok" && root.dpiLevels.length > 0
+    width: root.width
+    spacing: Style.space(4)
+
+    Repeater {
+      model: root.dpiLevels
+      delegate: Button {
+        required property var modelData
+        text: Commons.I18n.formatNumber(modelData)
+        selected: modelData === root.dpiShown
+        bordered: true
+        enabled: !root.dpiBusy
+        foreground: root.foreground
+        fontSize: Style.font.bodySmall
+        onClicked: if (modelData !== root.dpiShown) root.dpiRequested(modelData)
+      }
+    }
+  }
+
+  Line {
+    visible: root.infoState === "ok" && root.dpiError !== ""
+    text: strings.t("dpi.failed").arg(root.dpiError)
+  }
+
+  Dim {
+    visible: root.infoState === "ok" && root.dpiInfo !== null
+    text: root.dpiLevels.length > 0 ? strings.t("dpi.note") : strings.t("dpi.noteNoLevels")
   }
 
   Line {

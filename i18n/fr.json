@@ -27,5 +27,11 @@
   "setup.failed": "Configuration interrompue : %1",
   "setup.password": "La configuration demande votre mot de passe une fois, pour installer la règle udev.",
   "setup.noPassword": "Pas de mot de passe : la règle udev est déjà en place.",
-  "setup.copyTerminal": "Ou copier la commande pour le terminal"
+  "setup.copyTerminal": "Ou copier la commande pour le terminal",
+  "dpi.label": "DPI",
+  "dpi.down": "Plus bas (−50)",
+  "dpi.up": "Plus haut (+50)",
+  "dpi.failed": "DPI inchangé : %1",
+  "dpi.note": "Jusqu'à l'extinction de la souris. Son bouton DPI revient à ces niveaux.",
+  "dpi.noteNoLevels": "Jusqu'à l'extinction de la souris. Faites défiler sur la valeur pour la changer."
 }

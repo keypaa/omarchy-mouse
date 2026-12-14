@@ -27,5 +27,11 @@
   "setup.failed": "Setup stopped: %1",
   "setup.password": "Setup asks for your password once, to install the udev rule.",
   "setup.noPassword": "No password needed: the udev rule is already in place.",
-  "setup.copyTerminal": "Or copy the terminal command"
+  "setup.copyTerminal": "Or copy the terminal command",
+  "dpi.label": "DPI",
+  "dpi.down": "Lower (−50)",
+  "dpi.up": "Higher (+50)",
+  "dpi.failed": "DPI not changed: %1",
+  "dpi.note": "Until the mouse powers off. Its DPI button switches back to these levels.",
+  "dpi.noteNoLevels": "Until the mouse powers off. Scroll over the value to change it."
 }

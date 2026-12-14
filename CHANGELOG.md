@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.3.0 — 2026-12-14
+
+- DPI in the popup: − / + (steps of 50, or scroll over the value) and one
+  button per level saved on the mouse. `mouse dpi` and `mouse dpi set
+  <value>`; exit 6 for a value the mouse doesn't take.
+- The first write to the mouse: one setter (setSensorDpi), on its own
+  allow-list, sent only through a call marked as a write, checked against
+  the mouse's range before sending and read back after. Live only: nothing
+  touches the mouse's memory or its onboard mode.
+- Docs: Omarchy only loads new plugin code after `omarchy restart shell`,
+  for any local plugin (omacom/omarchy#6981), including after
+  `omarchy plugin update`.
+
 ## v0.2.0 — 2026-12-14
 
 - Install the Omarchy way: `omarchy plugin add`, `update` and `remove` all

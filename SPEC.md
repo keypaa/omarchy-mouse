@@ -222,11 +222,15 @@ commands, and back out cleanly.
   symlinks only, and a "Set up" row in its panel that runs it. (Its skill
   is installed globally; this plugin's is not: see scope 7.)
 
-- Found while building: Omarchy does not load fresh code for a plugin that
-  is a symlink into another folder (as `install.sh` makes): it logs "Local
-  plugin changed" but keeps the old QML, even after `reloadPlugins`. Only
-  `omarchy restart shell` does. Settings changes still apply live, so users
-  are unaffected; it matters when developing from a clone.
+- Found while building: Omarchy does not load fresh QML for **any** local
+  plugin, even after `reloadPlugins`: its reload calls
+  `Qt.clearComponentCache()` only if it exists, and it doesn't in QML
+  (`shell.qml:1689`). Its watcher (`inotifywait -r`) also doesn't follow
+  symlinks, so edits in a linked clone trigger nothing. Only
+  `omarchy restart shell` loads new code. Tracked upstream as
+  omacom/omarchy#6981 (fix: #8766, open). Settings still apply live, so
+  users are unaffected; it matters when developing and after an
+  `omarchy plugin update`.
 
 **Principle 2, revised**: the shell never runs sudo. It may ask polkit, only
 when the user clicks a button that says so, and only to run
@@ -333,3 +337,105 @@ our own (needs a package), any write to the mouse.
 10. With `showPercent false` the bar shows only the icon (rendered for
     normal, charging and low), the tooltip still gives the percentage, and
     `omarchy bar set keypaa.mouse showPercent true` brings it back live.
+
+### v0.3: live DPI
+
+The first version that writes to the mouse: set its DPI from the popup or
+the CLI, right away, without touching its memory. Chosen by the user
+(2026-12-14) over editing the stored levels (flash) and host mode.
+
+**Facts this rests on** (read-only probe of this G Pro, 2026-12-14)
+
+| what | read | value |
+|---|---|---|
+| sensors | `0x2201` getSensorCount | 1 |
+| DPI range | `0x2201` getSensorDpiList(0) → `0064 e032 6400` | 100–25600, step 50 (`0xE000` marks a step) |
+| current DPI | `0x2201` getSensorDpi(0) → `0640 0320` | 1600 now, sensor default 800 |
+| onboard mode | `0x8100` v0 getOnboardMode | 1 = onboard profiles on (2 would be host) |
+| active profile | `0x8100` getCurrentProfile | sector 1; directory: profile 1 on, 2–5 off |
+| profile 1 | `0x8100` memoryRead(1, 0..47) | DPI levels 400 / 800 / 1600 / 3200 / 6400, default level 1 (800), report rate byte 1 (1 ms) |
+| DPI level | `0x8100` fn 9 | read 0 while the mouse was at 1600 (level 2): **not trusted** on `0x8100` v0, not used |
+| report rate | `0x8060` getReportRateList / getReportRate | `0x8B`: 125/250/500/1000 Hz; now 1000 (for v0.4) |
+
+Unverified until the gate in scope 1: whether `setSensorDpi` takes effect
+while onboard profiles are on. Solaar's documentation suggests it may need
+host mode on some mice.
+
+**Principle 1, made concrete for writes**: every write is (a) on the
+allow-list as a *setter*, separate from the getters, (b) sent only through
+a call that says it writes (`write=True`), never as a side effect of
+reading, (c) checked against the range the mouse reported before sending,
+and (d) read back afterwards. Nothing in v0.3 can write to flash or change
+the onboard mode.
+
+**Scope**
+
+1. **Gate, before any UI**: with the user's go-ahead, send one
+   `setSensorDpi` (e.g. 800) from a scratch script, read it back, and have
+   the user confirm the pointer speed changed; then set it back to the value
+   read before. If it doesn't take effect in onboard mode, stop and respec
+   (host mode or stored levels).
+2. **Allow-list**: getters `0x2201` 0/1/2, `0x8100` 0/2/4/5 (profile
+   description, onboard mode, current profile, memoryRead); one setter,
+   `0x2201` 3 (setSensorDpi). Setters are a separate set; `request()`
+   refuses a setter unless called with `write=True`, and refuses a getter
+   called with it. `0x8100` 1, 3, 6, 7, 8 (mode, profile, memory writes)
+   stay refused (test).
+3. **Reading** (`mouselib/dpi.py`): sensor count; the DPI list decoded
+   (values, or ranges with a step); current and default DPI; and, when
+   onboard profiles are on, the active profile's five levels and default
+   level, read from memory (sector from getCurrentProfile, 16-byte reads,
+   format `0x03`: rate, default index, shift index, 5 × DPI little-endian;
+   `0xFFFF`/`0` = unused level). Any other profile format: no levels, not
+   an error.
+4. **Writing**: `set_dpi(value)`: sensor 0 only; value must fit the list
+   (in a range and on its step, or one of the listed values), else refused
+   before writing; after sending, getSensorDpi must return it, else an
+   error that says what the mouse reports instead.
+5. **CLI**:
+   - `mouse dpi [--json]`: current, default, range/step, profile levels,
+     onboard mode, and a note that live changes last until power-off.
+   - `mouse dpi set <value> [--json]`: sets it, prints the read-back.
+   - New exit code 6: invalid value (refused before writing).
+6. **Popup**: a DPI section in the ok state, only when the mouse has
+   `0x2201` (principle 4).
+   - The current DPI, large, between − and + buttons (one step, 50),
+     clamped to the range; scrolling over the value steps it too. Steps
+     within 400 ms are combined into one write.
+   - One button per profile level (400 … 6400), the current one marked.
+   - (Changed while building: no number field. `PopupCard` is a
+     `PopupWindow` without keyboard focus, so a field couldn't be typed in.
+     `mouse dpi set` covers exact values.)
+   - A dim line: "Until the mouse powers off. Its DPI button switches back
+     to these levels."
+   - While applying: the buttons disabled; on error: one line with the
+     reason. Opening the popup reads DPI (part of `info`), never writes.
+7. **SKILL.md**: the two `dpi` commands, exit 6, and the rule that `dpi
+   set` runs only when the user asks for a DPI.
+8. **Fixtures**: the probe's getter exchanges for DPI and the profile added
+   to `tests/fixtures/gpro-4079.json` (no identifiers in these).
+
+**Out of scope**: writing the stored levels (flash) or switching the
+onboard mode (a later version, with profiles); re-applying a live DPI after
+reconnect; showing DPI in the bar; a second sensor; report rate (v0.4).
+
+**Acceptance criteria**
+
+1. The gate (scope 1) passes on this G Pro, with the user's confirmation.
+2. `mouse dpi` shows: current 1600 (or whatever level the button left),
+   default 800, 100–25600 step 50, levels 400/800/1600/3200/6400.
+3. `mouse dpi set 1200` changes the pointer speed at once; `mouse dpi`
+   then reads 1200.
+4. Pressing the mouse's DPI button afterwards moves to a profile level, and
+   reopening the popup shows that value.
+5. Power-cycling the mouse brings back the profile's default (800).
+   (Checked with the user.)
+6. `mouse dpi set` refuses 99, 25650, 1225, `abc` and `-5` with exit 6 and
+   writes nothing (test: no report sent).
+7. Unit tests: setter refused without `write=True`; getter refused with it;
+   flash and mode functions refused in every form; read-back mismatch is an
+   error; DPI list decoding (ranges, steps, plain lists); profile decoding
+   from the recorded bytes.
+8. Popup: the DPI section renders for normal, applying and error states,
+   and a level button sets that DPI on the real mouse.
+9. All earlier tests and `tests/lifecycle.sh` still pass.

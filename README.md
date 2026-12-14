@@ -1,11 +1,15 @@
 # omarchy-mouse
 
 Your Logitech wireless mouse in the [Omarchy](https://omarchy.org) bar: its
-battery at a glance, and a popup with what the mouse says about itself over
-HID++. Built for the G Pro Wireless first; other HID++ mice are on the
+battery at a glance, and a popup to change its DPI and see what the mouse
+says about itself over HID++. Built for the G Pro Wireless first; other HID++ mice are on the
 [roadmap](ROADMAP.md).
 
-<img src="docs/popup.png" width="340" alt="The popup: name, battery, firmware and features of a G Pro Wireless">
+<img src="docs/popup.png" width="340" alt="The popup: name, battery, firmware, DPI and features of a G Pro Wireless">
+
+DPI changes are live: they last until the mouse powers off, and the mouse's
+own DPI button still switches between the levels saved on it. Nothing is
+written to the mouse's memory.
 
 ## Install
 
@@ -19,7 +23,8 @@ Omarchy asks for your password once.
 
 <img src="docs/setup.png" width="340" alt="The setup checklist in the popup">
 
-Update with `omarchy plugin update keypaa.mouse`.
+Update with `omarchy plugin update keypaa.mouse`, then `omarchy restart shell`
+to load the new version (Omarchy doesn't reload plugin code on its own yet).
 
 ### From a clone
 
@@ -63,6 +68,7 @@ omarchy plugin remove keypaa.mouse
 
 ```
 mouse list | info | status | setup | uninstall   [--json]
+mouse dpi [set <value>]                          [--json]
 ```
 
 See [SKILL.md](SKILL.md) for exit codes and notes for coding agents, and
@@ -70,9 +76,11 @@ See [SKILL.md](SKILL.md) for exit codes and notes for coding agents, and
 
 ## Developing
 
-Work from a clone installed with `./install.sh`. Omarchy doesn't reload the
-code of a symlinked plugin, so after editing QML run `omarchy restart shell`
-(settings changes apply live). Tests:
+Work from a clone installed with `./install.sh`. Omarchy doesn't load new
+QML for a local plugin until the shell restarts
+([omacom/omarchy#6981](https://github.com/omacom/omarchy/issues/6981)), so
+after editing QML, or after `omarchy plugin update`, run
+`omarchy restart shell`. Settings changes apply live. Tests:
 
 ```bash
 python3 -m unittest discover -s tests   # protocol, setup, skill

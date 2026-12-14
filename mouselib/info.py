@@ -1,6 +1,6 @@
 """Read what a HID++ 2.0 device is and what it can do (SPEC §4 v0.1)."""
 
-from . import hidpp
+from . import dpi, hidpp
 
 # Readable names for feature ids. Unknown ids are shown in hex.
 FEATURE_NAMES = {
@@ -113,4 +113,9 @@ def read_info(t, with_serial=False):
     except hidpp.FeatureMissing:
         out["modelId"], out["firmware"] = "", []
     out["features"] = features(t)
+    if any(f["id"] == "0x2201" for f in out["features"]):
+        try:
+            out["dpi"] = dpi.read_dpi(t)
+        except (hidpp.FeatureMissing, hidpp.DeviceError):
+            pass
     return out

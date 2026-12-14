@@ -5,7 +5,7 @@ import json
 import os
 import sys
 
-from . import __version__, discover, hidpp, info, setup
+from . import __version__, discover, dpi, hidpp, info, setup
 
 NO_MOUSE = 2
 
@@ -17,6 +17,7 @@ EXIT_CODES = {
     3: "no permission (run `mouse setup`)",
     4: "mouse not answering (asleep or off)",
     5: "cancelled (password dialog dismissed)",
+    6: "invalid value (refused before writing)",
 }
 
 
@@ -112,6 +113,48 @@ def cmd_info(args):
     return 0
 
 
+def _open(args):
+    device = _pick(discover.find_devices(), getattr(args, "node", None))
+    return device, hidpp.Hidraw(device["node"])
+
+
+def cmd_dpi(args):
+    if args.action == "set" and args.value is None:
+        raise dpi.InvalidValue("usage: mouse dpi set <value>")
+    if args.action == "set":
+        dpi.parse_value(args.value)   # refuse junk before opening anything
+    device, raw = _open(args)
+    try:
+        t = hidpp.Transport(raw)
+        if args.action == "set":
+            now = dpi.set_dpi(t, args.value)
+            data = {"current": now}
+        else:
+            data = dpi.read_dpi(t)
+    finally:
+        raw.close()
+    if args.json:
+        print(json.dumps(data, indent=2))
+    elif args.action == "set":
+        print("DPI %d (until the mouse powers off)" % data["current"])
+    else:
+        print("DPI         %d  (sensor default %d)" % (data["current"], data["default"]))
+        print("supported   %s" % dpi.describe(data["supported"]))
+        onboard = data.get("onboard")
+        if onboard:
+            print("profiles    %s%s" % (onboard["mode"], ", profile %d" % onboard["profile"] if onboard["profile"] else ""))
+            if onboard["levels"]:
+                marks = []
+                for i, v in enumerate(onboard["levels"]):
+                    if v is None:
+                        continue
+                    marks.append(("[%d]" if i == onboard["default"] else "%d") % v)
+                print("levels      %s   ([ ] = default at power-on)" % "  ".join(marks))
+        print("\n`mouse dpi set <value>` changes it until the mouse powers off;")
+        print("the mouse's DPI button switches back to the profile's levels.")
+    return 0
+
+
 def _say_err(line):
     print(line, file=sys.stderr)
 
@@ -172,6 +215,11 @@ def build_parser():
     p.add_argument("--serial", action="store_true", help="also show the serial number and unit id")
     p.add_argument("--node", help="a /dev/hidrawN to use instead of the first mouse found")
     p.add_argument("--record", metavar="FILE", help=argparse.SUPPRESS)
+    p = sub.add_parser("dpi", help="show the DPI, or set it live with `dpi set <value>`")
+    p.add_argument("action", nargs="?", choices=["show", "set"], default="show")
+    p.add_argument("value", nargs="?")
+    p.add_argument("--json", action="store_true")
+    p.add_argument("--node", help=argparse.SUPPRESS)
     p = sub.add_parser("status", help="what is set up, what is missing")
     p.add_argument("--json", action="store_true")
     p.add_argument("--no-bar", action="store_true", help="skip asking Omarchy about the bar")
@@ -184,7 +232,7 @@ def build_parser():
     return parser
 
 
-HANDLERS = {"list": cmd_list, "info": cmd_info, "status": cmd_status,
+HANDLERS = {"list": cmd_list, "info": cmd_info, "dpi": cmd_dpi, "status": cmd_status,
             "setup": cmd_setup, "uninstall": cmd_uninstall}
 
 
