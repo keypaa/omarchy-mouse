@@ -17,7 +17,7 @@ in the plugin folder (not installed globally), and a `showPercent` option
 to hide the percentage (hover shows it).
 
 ### v0.3: live DPI
-Specced: `SPEC.md` §4. Set DPI from the popup or `mouse dpi set`, at once,
+Shipped 2026-12-14. Set DPI from the popup or `mouse dpi set`, at once,
 without writing to the mouse's memory. Editing the stored levels moves to
 v0.7.
 
