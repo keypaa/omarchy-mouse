@@ -1,0 +1,10 @@
+{
+  "label.percent": "%1%",
+  "tooltip.present": "%1\nBattery: %2% (%3)\nVoltage: %4 V",
+  "tooltip.absent": "Mouse not connected",
+  "model.unknown": "Mouse",
+  "status.charging": "charging",
+  "status.full": "full",
+  "status.discharging": "on battery",
+  "status.unknown": "status unknown"
+}

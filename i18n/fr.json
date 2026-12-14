@@ -1,0 +1,10 @@
+{
+  "label.percent": "%1 %",
+  "tooltip.present": "%1\nBatterie : %2 % (%3)\nTension : %4 V",
+  "tooltip.absent": "Souris non connectée",
+  "model.unknown": "Souris",
+  "status.charging": "en charge",
+  "status.full": "chargée",
+  "status.discharging": "sur batterie",
+  "status.unknown": "état inconnu"
+}
