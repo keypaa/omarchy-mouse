@@ -157,6 +157,37 @@ BarWidget {
     }
   }
 
+  // Lighting (v0.4): one click, one write.
+  property var ledNow: null
+  property string ledColour: ""
+  property string ledError: ""
+
+  function requestLed(effect, colour) {
+    if (!root.live || ledProcess.running) return
+    root.ledError = ""
+    if (colour !== "") root.ledColour = colour
+    var cmd = ["python3", "-I", "-B", root.mouseBin, "led", "set", effect]
+    if (colour !== "") cmd.push(colour)
+    cmd.push("--json")
+    ledProcess.command = cmd
+    ledProcess.running = true
+  }
+
+  function applyLed(output) {
+    var data = parseJson(output)
+    if (data && data.effect !== undefined && data.error === undefined) root.ledNow = data
+    else root.ledError = data && data.message ? String(data.message).slice(0, 200) : "no answer from bin/mouse led"
+  }
+
+  Process {
+    id: ledProcess
+    running: false
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: root.applyLed(text)
+    }
+  }
+
   function runSetup() {
     if (!root.live || setupProcess.running) return
     root.setupError = ""
@@ -407,6 +438,11 @@ BarWidget {
       dpiBusy: dpiProcess.running
       dpiError: root.dpiError
       onDpiRequested: function(value) { root.requestDpi(value) }
+      ledBusy: ledProcess.running
+      ledError: root.ledError
+      ledNow: root.ledNow
+      ledColour: root.ledColour
+      onLedRequested: function(effect, colour) { root.requestLed(effect, colour) }
     }
   }
 }

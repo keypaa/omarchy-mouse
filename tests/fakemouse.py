@@ -39,6 +39,7 @@ class FakeMouse:
         self.profile = bytes.fromhex("010100900120034006800c0019ffffff")
         self.dpi_writes = []
         self.ignore_dpi_writes = False
+        self.led_writes = []    # raw setZoneEffect params
 
     # Transport interface -------------------------------------------------
     def write(self, data):
@@ -114,7 +115,22 @@ class FakeMouse:
         if fid == 0x8100 and function == 4:
             return bytes([0, 1])
         if fid == 0x8100 and function == 5:
-            return self.profile if (p[0], p[1], p[2], p[3]) == (0, 1, 0, 0) else b"\xff" * 16
+            if (p[0], p[1], p[2]) == (0, 1, 0) and p[3] == 0:
+                return self.profile
+            if (p[0], p[1], p[2]) == (0, 1, 0) and p[3] in (0xD0, 0xE0):   # LED slots
+                return bytes.fromhex("0300000000001f400000000300000000001f40000000ffffffffffffffffffff")[p[3] - 0xD0:][:16]
+            return b"\xff" * 16
+        if fid == 0x8070 and function == 0:
+            return bytes.fromhex("020003000400")
+        if fid == 0x8070 and function == 1:
+            return bytes([p[0], 0, p[0] + 1, 4])      # zone 0 primary, zone 1 logo
+        if fid == 0x8070 and function == 2:
+            return bytes([p[0], p[1], 0, (0x00, 0x01, 0x03, 0x0A)[p[1]]])
+        if fid == 0x8070 and function == 14:
+            return bytes(16)
+        if fid == 0x8070 and function == 3:
+            self.led_writes.append(bytes(p[:13]))
+            return bytes(16)
         return b""
 
 

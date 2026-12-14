@@ -89,12 +89,12 @@ class ReadOnly(unittest.TestCase):
         self.assertGreater(refused, 200)
 
     def test_allow_list_holds_only_getters(self):
-        self.assertEqual(len(hidpp.ALLOWED), 17)
+        self.assertEqual(len(hidpp.ALLOWED), 21)
         self.assertNotIn((0x2201, 3), hidpp.ALLOWED)  # setSensorDpi: a setter
         self.assertNotIn((0x8060, 2), hidpp.ALLOWED)  # setReportRate
 
     def test_one_setter_and_nothing_near_flash_or_mode(self):
-        self.assertEqual(hidpp.SETTERS, frozenset({(0x2201, 3)}))
+        self.assertEqual(hidpp.SETTERS, frozenset({(0x2201, 3), (0x8070, 3)}))
         for fn in (1, 3, 6, 7, 8, 10):   # mode, profile, memory writes, dpi index
             self.assertNotIn((0x8100, fn), hidpp.ALLOWED | hidpp.SETTERS)
 

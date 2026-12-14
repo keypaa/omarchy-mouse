@@ -1,6 +1,6 @@
 ---
 name: mouse
-description: Use when asked about the user's Logitech wireless mouse (G Pro Wireless first) on Omarchy, or about the keypaa.mouse bar plugin - its battery, DPI, firmware, features, setup, permissions, or why the plugin cannot read the mouse. Explains the `mouse` CLI, its exit codes, and what an agent may and may not do.
+description: Use when asked about the user's Logitech wireless mouse (G Pro Wireless first) on Omarchy, or about the keypaa.mouse bar plugin - its battery, DPI, lighting, firmware, features, setup, permissions, or why the plugin cannot read the mouse. Explains the `mouse` CLI, its exit codes, and what an agent may and may not do.
 ---
 
 # mouse (keypaa.mouse)
@@ -20,6 +20,8 @@ by `mouse setup`. Every command takes `--json`.
 | `mouse info` | name, type, HID++ version, firmware, feature table. `--serial` adds identifiers; don't pass it unless the user asks |
 | `mouse dpi` | current and default DPI, the supported range, and the onboard profile's levels |
 | `mouse dpi set <value>` | sets the DPI live (until the mouse powers off; its DPI button returns to the profile's levels). Only when the user asks for a DPI |
+| `mouse led` | LED zones, their effects, and the effect each starts with at power-on |
+| `mouse led set off\|fixed [#rrggbb]` | sets the logo LED live (until the mouse powers off). Only when the user asks for it |
 | `mouse status` | what is set up: bar widget, CLI link, udev rule, access |
 | `mouse setup` | links the CLI and installs the udev rule (password dialog; `--sudo` in a terminal; `--no-root` skips the rule) |
 | `mouse uninstall` | removes the CLI link and the udev rule; run before `omarchy plugin remove keypaa.mouse` |
@@ -34,14 +36,15 @@ by `mouse setup`. Every command takes `--json`.
 | 3 | no permission: run `mouse status`, then `mouse setup` |
 | 4 | mouse not answering: asleep or off, ask the user to move it |
 | 5 | cancelled: the user dismissed the password dialog; don't retry on your own |
-| 6 | invalid value, refused before anything was sent: check `mouse dpi` for the range |
+| 6 | invalid value, refused before anything was sent: check `mouse dpi` or `mouse led` |
 
 ## Rules for agents
 
 - **Writes only on request.** The CLI reads through an allow-list in
   `mouselib/hidpp.py`, and writes through a separate one that holds only
-  setSensorDpi (live, never flash). Run `mouse dpi set` only when the user
-  asks for a DPI. Never write HID++ reports to `/dev/hidraw*` yourself, and
+  setSensorDpi and setZoneEffect (persistence 0). Every write is live and
+  undone by a power-cycle; nothing ever goes to flash. Run `mouse dpi set`
+  or `mouse led set` only when the user asks for that change. Never write HID++ reports to `/dev/hidraw*` yourself, and
   never widen either list without the user's request.
 - **Root only on request.** `mouse setup`, `mouse uninstall` and
   `bin/mouse-root` change `/etc/udev/rules.d`. Run them only when the user

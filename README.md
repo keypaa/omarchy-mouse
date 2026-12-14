@@ -1,15 +1,15 @@
 # omarchy-mouse
 
 Your Logitech wireless mouse in the [Omarchy](https://omarchy.org) bar: its
-battery at a glance, and a popup to change its DPI and see what the mouse
+battery at a glance, and a popup to change its DPI and logo lighting, and see what the mouse
 says about itself over HID++. Built for the G Pro Wireless first; other HID++ mice are on the
 [roadmap](ROADMAP.md).
 
 <img src="docs/popup.png" width="340" alt="The popup: name, battery, firmware, DPI and features of a G Pro Wireless">
 
-DPI changes are live: they last until the mouse powers off, and the mouse's
-own DPI button still switches between the levels saved on it. Nothing is
-written to the mouse's memory.
+DPI and lighting changes are live: they last until the mouse powers off,
+and the mouse's own DPI button still switches between the levels saved on
+it. Nothing is ever written to the mouse's memory.
 
 ## Install
 
@@ -69,6 +69,7 @@ omarchy plugin remove keypaa.mouse
 ```
 mouse list | info | status | setup | uninstall   [--json]
 mouse dpi [set <value>]                          [--json]
+mouse led [set off|fixed [#rrggbb]]
 ```
 
 See [SKILL.md](SKILL.md) for exit codes and notes for coding agents, and

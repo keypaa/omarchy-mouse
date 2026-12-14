@@ -5,7 +5,7 @@ import json
 import os
 import sys
 
-from . import __version__, discover, dpi, hidpp, info, setup
+from . import __version__, discover, dpi, hidpp, info, lighting, setup
 
 NO_MOUSE = 2
 
@@ -155,6 +155,43 @@ def cmd_dpi(args):
     return 0
 
 
+def cmd_led(args):
+    if args.action == "set":
+        if not args.effect:
+            raise dpi.InvalidValue("usage: mouse led set off|fixed [#rrggbb]")
+        lighting.build_record(args.effect, args.colour)   # refuse junk first
+    device, raw = _open(args)
+    try:
+        t = hidpp.Transport(raw)
+        if args.action == "set":
+            data = lighting.set_effect(t, args.effect, args.colour, args.zone)
+        else:
+            data = lighting.read_led(t)
+    finally:
+        raw.close()
+    if args.json:
+        print(json.dumps(data, indent=2))
+        return 0
+
+    def show(e):
+        if not e:
+            return "?"
+        bits = [e["effect"]] + [e[k] if k == "colour" else "%d ms" % e[k] for k in ("colour", "period") if k in e]
+        return " ".join(bits)
+
+    if args.action == "set":
+        print("%s: %s (until the mouse powers off)" % (data["location"], show(data)))
+        return 0
+    for z in data["zones"]:
+        print("zone %d  %-8s %s%s" % (z["zone"], z["location"],
+              ", ".join(e["name"] for e in z["effects"]),
+              "" if z["writable"] else "   (read only: not checked for live writes)"))
+        if z["powerOn"]:
+            print("        power-on: %s" % show(z["powerOn"]))
+    print("\n`mouse led set` changes the logo until the mouse powers off.")
+    return 0
+
+
 def _say_err(line):
     print(line, file=sys.stderr)
 
@@ -220,6 +257,13 @@ def build_parser():
     p.add_argument("value", nargs="?")
     p.add_argument("--json", action="store_true")
     p.add_argument("--node", help=argparse.SUPPRESS)
+    p = sub.add_parser("led", help="show the LEDs, or set one live with `led set <effect>`")
+    p.add_argument("action", nargs="?", choices=["show", "set"], default="show")
+    p.add_argument("effect", nargs="?")
+    p.add_argument("colour", nargs="?")
+    p.add_argument("--zone", type=int, help=argparse.SUPPRESS)
+    p.add_argument("--json", action="store_true")
+    p.add_argument("--node", help=argparse.SUPPRESS)
     p = sub.add_parser("status", help="what is set up, what is missing")
     p.add_argument("--json", action="store_true")
     p.add_argument("--no-bar", action="store_true", help="skip asking Omarchy about the bar")
@@ -232,7 +276,7 @@ def build_parser():
     return parser
 
 
-HANDLERS = {"list": cmd_list, "info": cmd_info, "dpi": cmd_dpi, "status": cmd_status,
+HANDLERS = {"list": cmd_list, "info": cmd_info, "dpi": cmd_dpi, "led": cmd_led, "status": cmd_status,
             "setup": cmd_setup, "uninstall": cmd_uninstall}
 
 

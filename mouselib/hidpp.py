@@ -28,6 +28,7 @@ DEVICE_INFORMATION = 0x0003
 DEVICE_NAME = 0x0005
 ADJUSTABLE_DPI = 0x2201
 ONBOARD_PROFILES = 0x8100
+COLOR_LED_EFFECTS = 0x8070
 
 # (feature id, function) pairs that only read. Anything not here or in
 # SETTERS is refused before a byte is written (SPEC §4 v0.1 scope 4, v0.3
@@ -50,12 +51,17 @@ ALLOWED = frozenset({
     (ONBOARD_PROFILES, 2),    # getOnboardMode
     (ONBOARD_PROFILES, 4),    # getCurrentProfile
     (ONBOARD_PROFILES, 5),    # memoryRead
+    (COLOR_LED_EFFECTS, 0),   # getInfo
+    (COLOR_LED_EFFECTS, 1),   # getZoneInfo
+    (COLOR_LED_EFFECTS, 2),   # getZoneEffectInfo
+    (COLOR_LED_EFFECTS, 14),  # getZoneEffect
 })
 
 # Pairs that change the mouse. Sent only through request(..., write=True).
 # Nothing here touches flash or the onboard mode (v0.3).
 SETTERS = frozenset({
     (ADJUSTABLE_DPI, 3),      # setSensorDpi: live, lost at power-off
+    (COLOR_LED_EFFECTS, 3),   # setZoneEffect, persistence 0 only (below)
 })
 
 HIDPP20_ERRORS = {
@@ -146,6 +152,10 @@ class Transport:
             raise NotAllowed("feature 0x%04X function %d is not an allowed write" % pair)
         if not write and pair not in ALLOWED:
             raise NotAllowed("feature 0x%04X function %d is not allowed" % pair)
+        # Every write must be undone by a power-cycle (SPEC §4, write rule):
+        # an LED effect is sent only with persistence 0 (live), never 1 (flash).
+        if pair == (COLOR_LED_EFFECTS, 3) and (len(params) != 13 or params[12] != 0):
+            raise NotAllowed("setZoneEffect only with 13 params and persistence 0")
         index = self.feature_index(feature_id)
         return self._exchange(index, feature_id, function, params)
 

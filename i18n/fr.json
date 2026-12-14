@@ -33,5 +33,10 @@
   "dpi.up": "Plus haut (+50)",
   "dpi.failed": "DPI inchangé : %1",
   "dpi.note": "Jusqu'à l'extinction de la souris. Son bouton DPI revient à ces niveaux.",
-  "dpi.noteNoLevels": "Jusqu'à l'extinction de la souris. Faites défiler sur la valeur pour la changer."
+  "dpi.noteNoLevels": "Jusqu'à l'extinction de la souris. Faites défiler sur la valeur pour la changer.",
+  "led.title": "Éclairage",
+  "led.off": "Éteint",
+  "led.fixed": "Couleur",
+  "led.failed": "Éclairage inchangé : %1",
+  "led.note": "Jusqu'à l'extinction de la souris. La première couleur est l'accent de votre thème."
 }

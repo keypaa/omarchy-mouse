@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.4.0 — 2026-12-14
+
+- Lighting in the popup: Off or a colour for the logo LED, with your
+  Omarchy theme's accent as the first colour. `mouse led` and
+  `mouse led set off|fixed`. Breathe and cycle didn't work on the G Pro
+  yet and are left for later.
+- Every write is live and undone by a power-cycle (checked on the mouse
+  before building). The LED setter is accepted only with its "don't save"
+  flag; the transport refuses anything else.
+- Report rate is not changeable: this G Pro refuses it while its onboard
+  profile is on. Moved to "Later" on the roadmap.
+
 ## v0.3.0 — 2026-12-14
 
 - DPI in the popup: − / + (steps of 50, or scroll over the value) and one

@@ -23,6 +23,36 @@ Column {
   signal copySetupRequested()
   signal setupRequested()
   signal dpiRequested(int value)
+  signal ledRequested(string effect, string colour)
+
+  // Lighting (v0.4). ledNow is what this session set ({effect, colour}),
+  // since the mouse doesn't report its live effect.
+  property bool ledBusy: false
+  property string ledError: ""
+  property var ledNow: null
+  property string ledColour: ""
+  readonly property var ledZone: {
+    var zs = root.info && root.info.led ? root.info.led.zones : []
+    for (var i = 0; i < (zs ? zs.length : 0); i++) if (zs[i].writable) return zs[i]
+    return null
+  }
+  readonly property string accentHex: root.hex(Commons.Color.accent)
+  readonly property string colourShown: root.ledColour !== "" ? root.ledColour : root.accentHex
+  readonly property var swatches: [root.accentHex, "#ff0000", "#ff8000", "#00ff00", "#0080ff", "#ffffff"]
+
+  function hex(c) {
+    function h(x) { var s = Math.round(x * 255).toString(16); return s.length < 2 ? "0" + s : s }
+    return "#" + h(c.r) + h(c.g) + h(c.b)
+  }
+  function hasEffect(name) {
+    if (!root.ledZone) return false
+    for (var i = 0; i < root.ledZone.effects.length; i++) if (root.ledZone.effects[i].name === name) return true
+    return false
+  }
+  function pickColour(c) {
+    root.ledColour = c
+    root.ledRequested("fixed", c)
+  }
 
   // DPI (v0.3). pendingDpi is what the user is stepping to; the widget
   // writes it once they pause.
@@ -198,6 +228,77 @@ Column {
   Dim {
     visible: root.infoState === "ok" && root.dpiInfo !== null
     text: root.dpiLevels.length > 0 ? strings.t("dpi.note") : strings.t("dpi.noteNoLevels")
+  }
+
+  // Lighting (v0.4) ---------------------------------------------------------
+  Item {
+    visible: root.infoState === "ok" && root.ledZone !== null
+    width: root.width
+    height: Style.space(4)
+  }
+
+  Line {
+    visible: root.infoState === "ok" && root.ledZone !== null
+    text: strings.t("led.title")
+    font.bold: true
+  }
+
+  Flow {
+    visible: root.infoState === "ok" && root.ledZone !== null
+    width: root.width
+    spacing: Style.space(4)
+
+    Repeater {
+      model: [["off", "led.off"], ["fixed", "led.fixed"]]
+      delegate: Button {
+        required property var modelData
+        visible: root.hasEffect(modelData[0])
+        text: strings.t(modelData[1])
+        selected: root.ledNow !== null && root.ledNow.effect === modelData[0]
+        bordered: true
+        enabled: !root.ledBusy
+        foreground: root.foreground
+        fontSize: Style.font.bodySmall
+        onClicked: root.ledRequested(modelData[0], modelData[0] === "fixed" ? root.colourShown : "")
+      }
+    }
+  }
+
+  Row {
+    visible: root.infoState === "ok" && root.ledZone !== null && root.hasEffect("fixed")
+    spacing: Style.space(8)
+
+    Repeater {
+      model: root.swatches
+      delegate: Rectangle {
+        required property var modelData
+        required property int index
+        width: Style.space(20)
+        height: width
+        radius: width / 2
+        color: modelData
+        opacity: root.ledBusy ? 0.5 : 1
+        border.width: modelData === root.colourShown ? Style.space(3) : 1
+        border.color: modelData === root.colourShown ? root.foreground : Qt.darker(root.foreground, 2.2)
+
+        MouseArea {
+          anchors.fill: parent
+          enabled: !root.ledBusy
+          cursorShape: Qt.PointingHandCursor
+          onClicked: root.pickColour(parent.modelData)
+        }
+      }
+    }
+  }
+
+  Line {
+    visible: root.infoState === "ok" && root.ledZone !== null && root.ledError !== ""
+    text: strings.t("led.failed").arg(root.ledError)
+  }
+
+  Dim {
+    visible: root.infoState === "ok" && root.ledZone !== null
+    text: strings.t("led.note")
   }
 
   Line {

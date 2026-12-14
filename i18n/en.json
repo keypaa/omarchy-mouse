@@ -33,5 +33,10 @@
   "dpi.up": "Higher (+50)",
   "dpi.failed": "DPI not changed: %1",
   "dpi.note": "Until the mouse powers off. Its DPI button switches back to these levels.",
-  "dpi.noteNoLevels": "Until the mouse powers off. Scroll over the value to change it."
+  "dpi.noteNoLevels": "Until the mouse powers off. Scroll over the value to change it.",
+  "led.title": "Lighting",
+  "led.off": "Off",
+  "led.fixed": "Colour",
+  "led.failed": "Lighting not changed: %1",
+  "led.note": "Until the mouse powers off. The first colour is your theme's accent."
 }

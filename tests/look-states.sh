@@ -44,6 +44,8 @@ card setup-failed infoState=setup "$name" "$battery" 'setupStatus={"cli":"ready"
 card asleep    infoState=asleep fallbackName="G Pro Wireless Gaming Mouse" "batteryText=Mouse not connected"
 card dpi-busy  infoState=ok "info=$info" "$battery" pendingDpi=1250 dpiBusy=true
 card dpi-error infoState=ok "info=$info" "$battery" "dpiError=sent 800 but the mouse reports 1600"
+card led-busy  infoState=ok "info=$info" "$battery" ledBusy=true 'ledNow={"effect":"fixed","colour":"#00ff00"}' ledColour=#00ff00
+card led-error infoState=ok "info=$info" "$battery" "ledError=zone 0 (primary) is not checked for live writes"
 card error     infoState=error errorText="bin/mouse took longer than 3s" "$battery"
 # Criterion 6: markup-shaped device text must show as typed, not render.
 markup=$(jq -c '.name = "<img src=\"https://example.invalid/t.png\"><b>bold</b>" | .features[1].name = "<i>it</i>"' <<<"$info")

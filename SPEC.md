@@ -439,3 +439,198 @@ reconnect; showing DPI in the bar; a second sensor; report rate (v0.4).
 8. Popup: the DPI section renders for normal, applying and error states,
    and a level button sets that DPI on the real mouse.
 9. All earlier tests and `tests/lifecycle.sh` still pass.
+
+### Report rate (blocked, moved after v1.0)
+
+**Gate result (2026-12-14): failed.** In onboard mode this G Pro answers
+setReportRate with "invalid argument" for every value, its current 1 ms
+included, so the rate can only come from the profile. Nothing changed on the
+mouse. The only ways to change it (writing the profile to flash, or host
+mode) break the rule below, so report rate is not built.
+
+**Rule for every write (the user, 2026-12-14)**, added to principle 1:
+- never write to the mouse unasked: only writes the user asked for, or a
+  spec step naming that exact write;
+- only writes the mouse undoes by itself: lost at power-off, back to its own
+  settings. Nothing in flash, nothing persistent, no mode the mouse keeps.
+
+The spec as approved, kept for the record:
+
+Set how often the mouse reports its movement (125 / 250 / 500 / 1000 Hz),
+from the popup or the CLI, the same way v0.3 sets DPI: live, nothing written
+to the mouse's memory.
+
+**Facts this rests on** (read-only probe, 2026-12-14)
+
+| what | read | value |
+|---|---|---|
+| rates | `0x8060` v0 getReportRateList → `0x8B` | bit n set = n+1 ms: 1, 2, 4, 8 ms = 1000, 500, 250, 125 Hz |
+| current | `0x8060` getReportRate → `0x01` | 1 ms = 1000 Hz |
+| profile 1 | byte 0 of the profile (v0.3 decoding) | `0x01` = 1 ms, the rate at power-on |
+| onboard mode | `0x8100` getOnboardMode | 1 (onboard) |
+
+Unverified until the gate in scope 1: whether `setReportRate` (`0x8060`
+fn 2) is accepted while onboard profiles are on. Some Logitech mice refuse
+it in onboard mode (HID++ error) and take the rate only from the profile.
+Unlike DPI, there is no button on the mouse that changes it, so a live rate
+stays until power-off.
+
+**Scope**
+
+1. **Gate, before any UI**: with the user's go-ahead, from a scratch script:
+   read the rate, set 500 Hz (2 ms), read it back, then set back the value
+   read first. Checked by read-back, and by the event rate the kernel sees
+   (`evtest` or counting events on the mouse's `/dev/input/event*` for a
+   second of steady movement, if readable without root; otherwise
+   read-back only). If the mouse refuses it in onboard mode: stop and
+   respec (host mode or writing the profile, both later versions).
+2. **Allow-list**: getters `0x8060` 0/1; setter `0x8060` 2
+   (setReportRate), in `SETTERS` beside setSensorDpi. Nothing else changes.
+3. **Library** (`mouselib/rate.py`):
+   - decode the list bitmask into periods (ms) and rates (Hz);
+   - read current;
+   - `set_rate(hz)` accepts a rate in Hz from the list (`1000`, `500`, ...)
+     or refuses before writing (exit 6), then reads it back.
+   - The profile's stored rate is shown as the power-on value, from the
+     profile v0.3 already reads (no new reads).
+4. **CLI**: `mouse rate [--json]` (current, supported, power-on value);
+   `mouse rate set <hz> [--json]`. `mouse info --json` gains `"rate"` when
+   the mouse has `0x8060`.
+5. **Popup**: a "Report rate" row under DPI, only when the mouse has
+   `0x8060`. One button per supported rate (125 … 1000 Hz), the current one
+   marked, the power-on one noted in the dim line ("Until the mouse powers
+   off; it starts at 1000 Hz."). Busy and error states as for DPI. One
+   click is one write (no stepping, so no debounce).
+6. **SKILL.md**: the two `rate` commands; same rule as DPI (only when the
+   user asks).
+7. **Fixture** re-recorded with the rate reads, no identifiers.
+
+**Out of scope**: writing the rate into the profile; host mode; showing the
+rate in the bar; extended report rates (`0x8061`, not on this mouse).
+
+**Acceptance criteria**
+
+1. The gate passes on this G Pro.
+2. `mouse rate` shows 1000 Hz now, supported 125/250/500/1000, power-on
+   1000.
+3. `mouse rate set 500` then `mouse rate` reads 500; if `/dev/input` is
+   readable, the event rate drops accordingly.
+4. Power-cycling the mouse brings back 1000 Hz (checked with the user).
+5. `mouse rate set` refuses 600, 2000, `abc`, `0` and `-1` with exit 6, and
+   sends nothing (test).
+6. Unit tests: setter gated by `write=True`; list decoding (the recorded
+   `0x8B`, a single rate, empty list = no section); read-back mismatch is
+   an error.
+7. Popup: the rate row renders in normal, busy and error states; a click
+   changes the rate on the real mouse, confirmed with the user.
+8. All earlier tests, renders and `tests/lifecycle.sh` still pass.
+
+### v0.4: live lighting
+
+Change the mouse's LEDs (off, a fixed colour, breathing, colour cycle) from
+the popup or the CLI, live: a power-off brings back what the mouse's
+profile says. Report rate moved to "Later" in the roadmap.
+
+**Facts this rests on** (read-only probe, 2026-12-14)
+
+| what | read | value |
+|---|---|---|
+| zones | `0x8070` v4 getInfo → `02 0003 0004` | 2 zones (other words not decoded) |
+| zone 0 | getZoneInfo(0) → `00 0001 04` | location 1 ("primary"), 4 effects |
+| zone 1 | getZoneInfo(1) → `01 0002 04` | location 2 ("logo"), 4 effects |
+| effects, both zones | getZoneEffectInfo(z, 0..3) | `0x00` off · `0x01` fixed · `0x03` cycle (default period 1000 ms) · `0x0A` breathe (default 60) |
+| current effect | getZoneEffect (fn 14) → all zeros, both zones | either LEDs off, or not reported while the profile drives them: **to ask the user** |
+| profile 1, LED slots | memoryRead at `0xD0` | both zones `03 … 1f40`: colour cycle, 8000 ms (offsets from libratbag's format 3 layout, not verified) |
+
+From libratbag's source (not tested here): setZoneEffect is fn 3, params
+`[zone, 11-byte effect record, persistence]`, and libratbag sends
+persistence `1` = "write to RAM and flash". Persistence `0` is undocumented.
+For a fixed colour the record is `01 RR GG BB …` (byte order unverified).
+Neither libratbag nor Solaar says 0x8070 writes are refused in onboard mode.
+
+**The write rule** (above) requires every write to be undone by a
+power-cycle. That is not known for persistence `0`, so the gate proves it
+before anything is built.
+
+**Gate result (2026-12-14): passed.** Before: the logo (the G Pro's only
+LED) cycled slowly. One write, zone 1 fixed `FF 00 00`, persistence `0`:
+accepted (reply all zeros, no echo), and the logo turned solid red, so zone
+1 is the logo and colours are RGB. After the user switched the mouse off and
+on, it cycled again. Changed while building: writes go only to zones a gate
+has proven, which is the logo (location 2) only; other zones are listed,
+never written.
+
+**Scope**
+
+1. **Gate, before any UI**, with the user's go-ahead, from a scratch script:
+   1. The user says what the logo and other LED show now.
+   2. One write: setZoneEffect on zone 1 (logo): fixed `FF 00 00` (red),
+      persistence `0`. The user says what colour appears. Red confirms the
+      byte order, blue means it is reversed (BGR).
+   3. The user switches the mouse off and on. The LED must come back to
+      what step 1 described.
+   4. If it doesn't come back, that is a persisted change. With the user's
+      go-ahead, one more write restores the profile's own slot for zone 1
+      (cycle, 8000 ms, the bytes read at `0xD0`). Then stop and respec.
+      If the mouse refuses step 2 in onboard mode: stop and respec too.
+2. **Allow-list**: getters `0x8070` 0, 1, 2, 14; setter `0x8070` 3. The
+   library builds the request itself and always sends persistence `0`;
+   nothing can send another value (test). `0x1300` stays unused.
+3. **Library** (`mouselib/lighting.py`): zones with their location names
+   and supported effects, decoded; effect records built for off, fixed
+   (colour), breathe (colour, period) and cycle (period), only effects the
+   zone lists. Values range-checked before sending (exit 6). After each
+   write, read back with fn 14 where it reports something; otherwise no
+   read-back, said in the output.
+4. **Breathe and cycle**: their parameter layouts come from Solaar
+   (breathe: colour 0–2, period 3–4, waveform 5, intensity 6; cycle:
+   period 5–6, intensity 7) and are not verified. Each is enabled only
+   after the user has seen it work live once (criteria 4–5).
+5. **CLI**: `mouse led [--json]` (zones, effects, the profile's stored
+   effect); `mouse led set off|fixed <#rrggbb>|breathe <#rrggbb>
+   [--period ms]|cycle [--period ms]`, on the proven zone. (Changed while
+   building: no `<zone|all>`, since only the logo may be written.)
+6. **Popup**: a "Lighting" section under DPI, only when the mouse has
+   `0x8070`. Per zone (named "Logo", "Primary", or "Zone n"):
+   - effect buttons: Off, Colour, Breathe, Cycle;
+   - colour swatches: the Omarchy theme's accent and 5 fixed colours.
+     A swatch keeps Breathe if that is the current effect, else sets Colour.
+     Only the logo zone is shown (the proven one).
+   One click is one write. A dim line: "Until the mouse powers off."
+   Busy and error states as for DPI.
+7. **SKILL.md**: the `led` commands, under the same rule (only when the
+   user asks).
+8. **Fixture** re-recorded with the LED reads, no identifiers.
+
+**Out of scope**: writing LED settings into the profile; following theme
+changes on their own; brightness; `0x1300`; effects other than the four
+listed.
+
+**Result while building (2026-12-14): Off and Colour only.** Colour from
+the popup and `mouse led set fixed '#ff8000'` work, and a power-cycle brings
+the cycle back. Breathe was refused ("invalid argument") and cycle turned
+the logo dark, with brightness 0 and then 100. libratbag's source shows our
+record layout is exactly theirs, so the suspect is the speed value: the
+mouse's effect info gives 1000 (cycle) and 60 (breathe), and we sent 8000
+and 4000. Testing that takes more writes, so the user chose to ship Off and
+Colour, with breathe and cycle refused by the library (exit 6), and moved
+them to "Later". Criteria 4 and the breathe/cycle parts of 6 are dropped.
+
+**Acceptance criteria**
+
+1. The gate passes: red shows, and a power-cycle brings back what was there
+   before (the user's word).
+2. `mouse led` lists both zones with their four effects and the profile's
+   stored effect.
+3. `mouse led set 1 fixed '#00ff00'` turns the logo green; power-cycling
+   undoes it.
+4. Breathe and cycle work live on the logo, checked by the user.
+5. `mouse led set` refuses an unknown zone, an effect the zone doesn't
+   list, `#12345`, `red` and an out-of-range period with exit 6, and
+   sends nothing (test).
+6. Unit tests: persistence byte always `0`; setter gated by `write=True`;
+   record building for all four effects; zone decoding from the recorded
+   bytes.
+7. Popup: the Lighting section renders in normal, busy and error states;
+   the theme-accent swatch turns the logo that colour on the real mouse.
+8. All earlier tests, renders and `tests/lifecycle.sh` still pass.
