@@ -9,16 +9,25 @@ import qs.Ui
 Column {
   id: root
 
-  // loading | ok | noaccess | asleep | nomouse | error
+  // loading | ok | setup | settingup | asleep | nomouse | error
   property string infoState: "loading"
   property var info: ({})
   property string batteryText: ""
   property string errorText: ""
   property string fallbackName: ""
   property bool setupCopied: false
+  property var setupStatus: ({})
+  property string setupError: ""
   property color foreground: Commons.Color.popups.text
 
   signal copySetupRequested()
+  signal setupRequested()
+
+  readonly property bool settingUp: root.infoState === "settingup"
+  readonly property bool inSetup: root.infoState === "setup" || root.settingUp
+  readonly property bool cliReady: root.setupStatus.cli === "ready" || root.setupStatus.cli === "taken"
+  readonly property bool accessReady: root.setupStatus.rule === "ready"
+    && (root.setupStatus.access === "ready" || root.setupStatus.access === "nomouse")
 
   spacing: Style.space(6)
 
@@ -114,22 +123,57 @@ Column {
     text: strings.t("card.error").arg(root.errorText)
   }
 
+  // setup (v0.2) ----------------------------------------------------------
   Line {
-    visible: root.infoState === "noaccess"
-    text: strings.t("card.noaccess")
+    visible: root.inSetup
+    text: strings.t("setup.intro")
+  }
+
+  component Check: Line {
+    property bool done: false
+    property string label: ""
+    text: (done ? "\u{F012C}  " : "\u{F0130}  ") + label   // md-check / md-checkbox_blank_circle_outline
+    opacity: done ? 0.65 : 1
+  }
+
+  Check {
+    visible: root.inSetup
+    done: root.cliReady
+    label: strings.t("setup.cli")
+  }
+
+  Check {
+    visible: root.inSetup
+    done: root.accessReady
+    label: root.setupStatus.rule === "outdated" ? strings.t("setup.ruleOutdated") : strings.t("setup.rule")
   }
 
   Button {
-    visible: root.infoState === "noaccess"
-    text: root.setupCopied ? strings.t("card.copied") : strings.t("card.copySetup")
-    iconText: "\u{F018F}"  // md-content_copy
+    visible: root.inSetup
+    enabled: !root.settingUp
+    text: root.settingUp ? strings.t("setup.running") : strings.t("setup.button")
+    iconText: "\u{F0565}"  // md-shield_check
     bordered: true
     foreground: root.foreground
-    onClicked: root.copySetupRequested()
+    onClicked: root.setupRequested()
+  }
+
+  Line {
+    visible: root.inSetup && root.setupError !== ""
+    text: strings.t("setup.failed").arg(root.setupError)
   }
 
   Dim {
-    visible: root.infoState === "noaccess"
-    text: strings.t("card.noaccessHint")
+    visible: root.inSetup && !root.settingUp
+    text: strings.t(root.accessReady ? "setup.noPassword" : "setup.password")
+  }
+
+  Button {
+    visible: root.inSetup && !root.settingUp
+    text: root.setupCopied ? strings.t("card.copied") : strings.t("setup.copyTerminal")
+    iconText: "\u{F018F}"  // md-content_copy
+    foreground: root.foreground
+    fontSize: Style.font.bodySmall
+    onClicked: root.copySetupRequested()
   }
 }

@@ -196,3 +196,140 @@ mice beyond "the list works", changing how the bar's battery is read.
 8. `tests/look-states.sh` also renders the popup states: info, no access,
    not answering. The popup's content is `InfoCard.qml`, rendered by
    `tests/look-card.sh` (the bar preview only grabs the bar strip).
+
+### v0.2: install, fitted into Omarchy
+
+From nothing to a working plugin in one step, through Omarchy's own plugin
+commands, and back out cleanly.
+
+**Facts this rests on** (read from Omarchy's scripts, 2026-12-14)
+
+- `omarchy plugin add <url>` clones into `~/.config/omarchy/plugins/<id>`,
+  validates, enables, and asks for the bar section. It runs **no script from
+  the plugin**: anything beyond the QML must be finished by the plugin.
+- `omarchy plugin update <id>` is `git fetch` + `merge --ff-only`, then
+  validate (rolled back if it fails). It refuses when the folder has local
+  changes: **the plugin must never write inside its own folder**.
+- `omarchy plugin remove <id>` disables and deletes the folder (or unlinks a
+  symlinked one). It has **no uninstall hook**: whatever we put outside the
+  folder stays unless we remove it first.
+- Omarchy's root helpers run through `pkexec`, and Omarchy's polkit agent
+  shows the password dialog. Its own helpers ship polkit policies in
+  `/usr/share/polkit-1/actions`, which only a package can add; a plugin's
+  helper uses polkit's generic exec action (admin password every time).
+  Exit 126 means the dialog was dismissed: a change of mind, not a failure.
+- `keys` sets the pattern: `install.sh [--uninstall]`, idempotent,
+  symlinks only, and a "Set up" row in its panel that runs it. (Its skill
+  is installed globally; this plugin's is not: see scope 7.)
+
+- Found while building: Omarchy does not load fresh code for a plugin that
+  is a symlink into another folder (as `install.sh` makes): it logs "Local
+  plugin changed" but keeps the old QML, even after `reloadPlugins`. Only
+  `omarchy restart shell` does. Settings changes still apply live, so users
+  are unaffected; it matters when developing from a clone.
+
+**Principle 2, revised**: the shell never runs sudo. It may ask polkit, only
+when the user clicks a button that says so, and only to run
+`bin/mouse-root`.
+
+**Scope**
+
+1. **What "set up" means.** Three pieces, each checked by
+   `mouse status [--json]`:
+   | piece | where | needs root |
+   |---|---|---|
+   | plugin on the bar | `omarchy plugin` / `omarchy bar put` | no |
+   | CLI | `~/.local/bin/mouse` → `bin/mouse` | no |
+   | udev rule | `/etc/udev/rules.d/70-keypaa-mouse.rules`, same bytes as ours | yes |
+   `status` also reports whether access to the mouse actually works, and
+   flags a rule that differs from ours (an old version) as "outdated".
+2. **Root helper** `bin/mouse-root install | uninstall`: bash, no other
+   arguments, writes the rule from its own embedded copy (a test keeps it
+   byte-identical to `udev/70-keypaa-mouse.rules`), then
+   `udevadm control --reload` and
+   `udevadm trigger --subsystem-match=hidraw --action=change`, so the ACL
+   applies **without replugging the receiver**. On uninstall it first
+   clears the ACLs on Logitech hidraw nodes (`setfacl -b`): a change event
+   re-applies uaccess for rules that exist but never takes an ACL back, so
+   without this, access would outlive the rule until a replug (found while
+   testing). Refuses to run unless root.
+   Prints one line per step for the caller to show.
+3. **`mouse` commands** (user level):
+   - `mouse setup`: links the CLI, then installs the rule through
+     `pkexec bin/mouse-root install` when there is a display, else prints
+     the `sudo bin/mouse-root install` line. `--no-root` skips the rule.
+   - `mouse uninstall`: removes the CLI link (only if it is ours: a link
+     that points into this folder), then the rule via `pkexec`, then
+     prints `omarchy plugin remove keypaa.mouse` as the last step.
+   - `mouse status [--json]`: the table in (1).
+4. **`install.sh [--uninstall]`** for a clone outside the plugins folder
+   (like `~/Work/mouse`): links the plugin folder into
+   `~/.config/omarchy/plugins/keypaa.mouse` (unless it is already that
+   folder), runs `mouse setup` (sudo in the terminal, since a person is
+   there), and `omarchy bar put keypaa.mouse --section right`. Idempotent;
+   never replaces a file or link it did not make; `--uninstall` undoes each
+   step, mirroring `mouse uninstall`.
+5. **Popup "Finish setup"**: when `mouse status` says something is missing,
+   the popup leads with a short checklist and one **Set up** button. It
+   links the CLI and asks polkit for the rule; a dismissed dialog (126)
+   leaves the checklist as it was, quietly.
+   This replaces v0.1's "copy install command" button; the copyable command
+   stays as a small fallback line for when polkit is unavailable.
+   The popup runs `mouse status --json` every time it opens (setup can
+   change outside the popup, as `mouse uninstall` does); only the mouse's
+   details are cached until it reconnects.
+6. **Never write in the plugin folder.** `bin/mouse` sets
+   `sys.dont_write_bytecode`; nothing else writes there. A test runs every
+   command against a clean checkout and checks `git status` is still clean.
+7. **Skill, in the plugin folder only**: `SKILL.md` at the root of the
+   plugin, nothing installed into `~/.agents/skills` or `~/.claude/skills`.
+   Global skill folders would grow by one per plugin and every agent would
+   load them all; an agent that needs this one finds it where it is working
+   (`~/.config/omarchy/plugins/keypaa.mouse/SKILL.md`), and `mouse --help`
+   points to it. Contents: what `mouse` does, its commands and exit
+   codes, when to use `status`/`setup`, and the rules: never write HID++ to
+   the mouse yourself, never run `bin/mouse-root` without the user's ask,
+   read-only until a version adds a write command. It grows with each
+   version.
+8. **Widget options, the Omarchy way** (added 2026-12-14 at the user's
+   request): `omarchy bar set keypaa.mouse showPercent false` hides the
+   percentage, leaving the icon; hovering shows it in the tooltip (as it
+   already does). The icon still turns urgent when low and keeps the bolt
+   while charging. `lowThreshold` (v0.0) is set the same way. Both apply
+   live, without a reload. Default: percentage shown.
+9. **Repository**: `README.md` (what it is, a screenshot, both install
+   paths, uninstall, what the rule grants), `LICENSE` (MIT, as the manifest
+   already says).
+
+**Out of scope**: translations beyond English and French (Omarchy has 50;
+tracked separately), packaging in AUR or omarchy-pkgs, a polkit policy of
+our own (needs a package), any write to the mouse.
+
+**Acceptance criteria**
+
+1. In a throwaway `HOME` (a test), `omarchy plugin add <local clone>
+   --enable --yes` succeeds, and `omarchy plugin validate` passes.
+2. With nothing set up, the popup shows the checklist; **Set up** asks for
+   the password once, and afterwards `mouse status` reports all pieces but
+   ready, and `mouse info` works **without replugging**.
+3. Dismissing the password dialog leaves everything as it was, with no
+   error shown.
+4. `omarchy plugin update keypaa.mouse` succeeds after the plugin has been
+   used (popup opened, `info`, `status`): the folder stays clean.
+5. `mouse uninstall` then `omarchy plugin remove keypaa.mouse` leaves no
+   file or link of ours behind (checked: `~/.local/bin`,
+   `/etc/udev/rules.d`).
+6. `install.sh` run twice changes nothing the second time; `install.sh
+   --uninstall` run twice likewise; neither touches a file it did not make
+   (tested with a pre-existing `~/.local/bin/mouse` of someone else's).
+7. `bin/mouse-root` refuses without root, and its embedded rule matches
+   `udev/70-keypaa-mouse.rules` byte for byte (tests).
+8. `SKILL.md` has valid frontmatter (`name`, `description` saying when to
+   use it), names every `mouse` command and exit code (a test compares it
+   with the CLI's), and nothing of ours appears in `~/.agents/skills` or
+   `~/.claude/skills` after setup.
+9. All earlier tests still pass; `tests/look-states.sh` renders the new
+   checklist state.
+10. With `showPercent false` the bar shows only the icon (rendered for
+    normal, charging and low), the tooltip still gives the percentage, and
+    `omarchy bar set keypaa.mouse showPercent true` brings it back live.

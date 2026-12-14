@@ -1,0 +1,92 @@
+#!/bin/bash
+# The only part of keypaa.mouse that runs as root (SPEC §4 v0.2, scope 2).
+#
+#   mouse-root install     write the udev rule, reload udev, re-apply ACLs
+#   mouse-root uninstall   remove the rule, reload udev, re-apply ACLs
+#
+# Run through `pkexec` (from the popup or `mouse setup`) or `sudo` (from
+# install.sh). It takes no other input: the rule is the copy embedded below,
+# kept byte-identical to udev/70-keypaa-mouse.rules by a test. One line per
+# step on stdout, for the caller to show.
+
+set -euo pipefail
+export PATH=/usr/bin:/bin
+
+RULE=/etc/udev/rules.d/70-keypaa-mouse.rules
+
+rule() {
+  cat <<'EOF'
+# keypaa.mouse: let the logged-in user talk HID++ to Logitech devices.
+# uaccess grants the active seat's user read/write via an ACL, only while
+# they are logged in. Same reach as Solaar's rule. See SPEC.md §4 v0.1.
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", TAG+="uaccess"
+EOF
+}
+
+# Logitech hidraw nodes (the receiver's and its paired devices').
+logitech_nodes() {
+  local dir
+  for dir in /sys/class/hidraw/hidraw*; do
+    [[ -e $dir/device/uevent ]] || continue
+    grep -qi '^HID_ID=[0-9a-f]*:0000046D:' "$dir/device/uevent" && echo "/dev/${dir##*/}"
+  done
+  return 0
+}
+
+# A change event re-applies uaccess ACLs for rules that exist, but never takes
+# one back. So on uninstall, clear them first; the change event that follows
+# restores any that another rule still grants.
+revoke() {
+  local node
+  for node in $(logitech_nodes); do
+    setfacl -b "$node" 2>/dev/null || true
+  done
+  echo "step revoke"
+}
+
+# ACLs follow the tag only when udev processes the node again; a change event
+# does that without replugging the receiver.
+reapply() {
+  udevadm control --reload
+  echo "step reload"
+  udevadm trigger --subsystem-match=hidraw --action=change
+  udevadm settle --timeout=5 || true
+  echo "step trigger"
+}
+
+case "${1:-}" in
+  install | uninstall) ;;
+  --print-rule) rule; exit 0 ;;
+  *) echo "usage: mouse-root install|uninstall" >&2; exit 2 ;;
+esac
+(( $# == 1 )) || { echo "usage: mouse-root install|uninstall" >&2; exit 2; }
+
+if (( EUID != 0 )); then
+  echo "mouse-root: must run as root (through pkexec or sudo)" >&2
+  exit 1
+fi
+
+if [[ $1 == install ]]; then
+  tmp=$(mktemp "$RULE.XXXXXX")
+  trap 'rm -f "$tmp"' EXIT
+  rule >"$tmp"
+  chmod 644 "$tmp"
+  mv -f "$tmp" "$RULE"
+  trap - EXIT
+  echo "step rule"
+  reapply
+  echo "done"
+else
+  if [[ -e $RULE ]]; then
+    # Only ours: the file must start with our first line.
+    if ! head -1 "$RULE" | grep -qx '# keypaa.mouse: let the logged-in user talk HID++ to Logitech devices.'; then
+      echo "mouse-root: $RULE is not ours; left in place" >&2
+      exit 1
+    fi
+    rm -f "$RULE"
+    echo "step rule"
+    revoke
+    reapply
+  fi
+  echo "done"
+fi

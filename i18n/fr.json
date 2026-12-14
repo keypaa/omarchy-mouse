@@ -17,8 +17,15 @@
   "card.asleep": "La souris est en veille ou éteinte. Bougez-la, puis clic droit pour réessayer.",
   "card.nomouse": "Aucune souris sans fil Logitech trouvée.",
   "card.error": "Lecture de la souris impossible : %1",
-  "card.noaccess": "Pour en lire plus, la souris a besoin d'une règle udev, installée une fois avec sudo.",
-  "card.copySetup": "Copier la commande d'installation",
   "card.copied": "Copiée : collez-la dans un terminal",
-  "card.noaccessHint": "Puis débranchez et rebranchez le récepteur. `bin/mouse setup` l'explique aussi."
+  "setup.intro": "Avant que le plugin puisse lire la souris :",
+  "setup.cli": "La commande mouse dans ~/.local/bin",
+  "setup.rule": "Accès à la souris (règle udev)",
+  "setup.ruleOutdated": "Accès à la souris (règle udev obsolète)",
+  "setup.button": "Configurer",
+  "setup.running": "En attente de votre mot de passe…",
+  "setup.failed": "Configuration interrompue : %1",
+  "setup.password": "La configuration demande votre mot de passe une fois, pour installer la règle udev.",
+  "setup.noPassword": "Pas de mot de passe : la règle udev est déjà en place.",
+  "setup.copyTerminal": "Ou copier la commande pour le terminal"
 }

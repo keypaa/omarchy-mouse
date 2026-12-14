@@ -5,26 +5,23 @@ import json
 import os
 import sys
 
-from . import __version__, discover, hidpp, info
-
-RULE_NAME = "70-keypaa-mouse.rules"
-ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-RULE_SRC = os.path.join(ROOT, "udev", RULE_NAME)
-RULE_DST = os.path.join("/etc/udev/rules.d", RULE_NAME)
+from . import __version__, discover, hidpp, info, setup
 
 NO_MOUSE = 2
+
+# Every exit code `mouse` uses. SKILL.md lists the same (a test checks).
+EXIT_CODES = {
+    0: "ok",
+    1: "failed",
+    2: "no mouse found",
+    3: "no permission (run `mouse setup`)",
+    4: "mouse not answering (asleep or off)",
+    5: "cancelled (password dialog dismissed)",
+}
 
 
 class NoMouse(hidpp.HidppError):
     code = NO_MOUSE
-
-
-def setup_commands():
-    return [
-        "sudo install -m 644 %s %s" % (RULE_SRC, RULE_DST),
-        "sudo udevadm control --reload",
-        "sudo udevadm trigger --subsystem-match=hidraw",
-    ]
 
 
 def _pick(devices, node=None):
@@ -115,32 +112,57 @@ def cmd_info(args):
     return 0
 
 
-def _access_ok(node):
-    return os.access(node, os.R_OK | os.W_OK)
+def _say_err(line):
+    print(line, file=sys.stderr)
 
 
-def cmd_setup(args):
-    devices = discover.find_devices()
-    installed = os.path.exists(RULE_DST)
-    access = bool(devices) and _access_ok(devices[0]["node"])
+def cmd_status(args):
+    st = setup.status(check_bar=not args.no_bar)
     if args.json:
-        print(json.dumps({"ruleInstalled": installed, "access": access,
-                          "commands": setup_commands()}, indent=2))
+        print(json.dumps(st, indent=2))
         return 0
-    if access:
-        print("Access works: %s is readable and writable." % devices[0]["node"])
-        return 0
-    print("To let `mouse` talk to Logitech devices, install the udev rule once:\n")
-    for line in setup_commands():
-        print("  " + line)
-    print("\nIt tags Logitech hidraw nodes `uaccess`: only the logged-in user gets access.")
-    if installed:
-        print("The rule is already installed; unplug and replug the receiver.")
+    marks = {"ready": "✓", "taken": "!", "outdated": "!", "nomouse": "-", "unknown": "?"}
+    rows = [
+        ("bar", "widget on the Omarchy bar", st["bar"]),
+        ("cli", "`mouse` in %s" % setup.bin_dir(), st["cli"]),
+        ("rule", "udev rule in /etc/udev/rules.d", st["rule"]),
+        ("access", "access to the mouse", st["access"]),
+    ]
+    for _, label, state in rows:
+        print("  %s %-34s %s" % (marks.get(state, "✗"), label, state))
+    print("\nSet up." if st["ready"] else "\nNot set up: run `mouse setup`.")
     return 0
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(prog="mouse", description="Logitech HID++ mice on Omarchy.")
+def cmd_setup(args):
+    say = _say_err if args.json else print
+    setup.link_cli(say)
+    code = 0
+    if not args.no_root and setup.rule_state() != "ready":
+        code = setup.run_root("install", setup.pick_how(args.sudo), say)
+    st = setup.status(check_bar=False)
+    if args.json:
+        print(json.dumps(st, indent=2))
+    elif code == 0 and st["ready"]:
+        print("Set up. Try: mouse info")
+    return code
+
+
+def cmd_uninstall(args):
+    say = _say_err if args.json else print
+    setup.unlink_cli(say)
+    code = 0
+    if not args.no_root and setup.rule_state() != "missing":
+        code = setup.run_root("uninstall", setup.pick_how(args.sudo), say)
+    if code == 0:
+        say("Last step: omarchy plugin remove %s" % setup.PLUGIN_ID)
+    return code
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(
+        prog="mouse", description="Logitech HID++ mice on Omarchy.",
+        epilog="For coding agents: %s" % os.path.join(setup.ROOT, "SKILL.md"))
     parser.add_argument("--version", action="version", version="mouse " + __version__)
     sub = parser.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("list", help="HID++ mice found")
@@ -150,12 +172,26 @@ def main(argv=None):
     p.add_argument("--serial", action="store_true", help="also show the serial number and unit id")
     p.add_argument("--node", help="a /dev/hidrawN to use instead of the first mouse found")
     p.add_argument("--record", metavar="FILE", help=argparse.SUPPRESS)
-    p = sub.add_parser("setup", help="how to give your user access to the mouse")
+    p = sub.add_parser("status", help="what is set up, what is missing")
     p.add_argument("--json", action="store_true")
-    args = parser.parse_args(argv)
-    handler = {"list": cmd_list, "info": cmd_info, "setup": cmd_setup}[args.cmd]
+    p.add_argument("--no-bar", action="store_true", help="skip asking Omarchy about the bar")
+    for name, text in (("setup", "link the CLI and install the udev rule (asks for your password)"),
+                       ("uninstall", "remove the CLI link and the udev rule, before `omarchy plugin remove`")):
+        p = sub.add_parser(name, help=text)
+        p.add_argument("--json", action="store_true")
+        p.add_argument("--sudo", action="store_true", help="use sudo in this terminal instead of the password dialog")
+        p.add_argument("--no-root", action="store_true", help="leave the udev rule alone")
+    return parser
+
+
+HANDLERS = {"list": cmd_list, "info": cmd_info, "status": cmd_status,
+            "setup": cmd_setup, "uninstall": cmd_uninstall}
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
     try:
-        return handler(args)
+        return HANDLERS[args.cmd](args)
     except hidpp.HidppError as err:
         return _fail(err, getattr(args, "json", False))
     except OSError as err:

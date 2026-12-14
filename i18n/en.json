@@ -17,8 +17,15 @@
   "card.asleep": "The mouse is asleep or off. Move it, then right-click to try again.",
   "card.nomouse": "No Logitech wireless mouse found.",
   "card.error": "Could not read the mouse: %1",
-  "card.noaccess": "To read more from the mouse, it needs a one-time udev rule (installed with sudo).",
-  "card.copySetup": "Copy install command",
   "card.copied": "Copied: paste it in a terminal",
-  "card.noaccessHint": "Then unplug and replug the receiver. `bin/mouse setup` explains it too."
+  "setup.intro": "Before the plugin can read the mouse:",
+  "setup.cli": "The mouse command in ~/.local/bin",
+  "setup.rule": "Access to the mouse (udev rule)",
+  "setup.ruleOutdated": "Access to the mouse (udev rule is outdated)",
+  "setup.button": "Set up",
+  "setup.running": "Waiting for your password…",
+  "setup.failed": "Setup stopped: %1",
+  "setup.password": "Setup asks for your password once, to install the udev rule.",
+  "setup.noPassword": "No password needed: the udev rule is already in place.",
+  "setup.copyTerminal": "Or copy the terminal command"
 }

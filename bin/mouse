@@ -1,8 +1,11 @@
-#!/usr/bin/env -S python3 -I
+#!/usr/bin/env -S python3 -I -B
 """mouse: Logitech HID++ mice on Omarchy. See `mouse --help`."""
 
 import os
 import sys
+
+# Never write inside the plugin folder: `omarchy plugin update` needs it clean.
+sys.dont_write_bytecode = True
 
 # Resolve a ~/.local/bin symlink to find the repo, then import its package.
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))

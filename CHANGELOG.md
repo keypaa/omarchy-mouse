@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.2.0 — 2026-12-14
+
+- Install the Omarchy way: `omarchy plugin add`, `update` and `remove` all
+  work; the popup finishes the setup with a checklist and one **Set up**
+  button, which asks for your password through Omarchy's polkit dialog.
+  Dismissing it changes nothing.
+- `bin/mouse-root`, the only part that runs as root: installs or removes the
+  udev rule from its own embedded copy and applies it without replugging the
+  receiver. Uninstall revokes access at once.
+- `mouse status`, `mouse setup` (`--sudo`, `--no-root`), `mouse uninstall`.
+  New exit code 5: the password dialog was dismissed.
+- `install.sh [--uninstall]` for a clone kept elsewhere; idempotent, never
+  replaces a file it didn't make.
+- `showPercent` option: `omarchy bar set keypaa.mouse showPercent false`
+  shows only the icon; the tooltip keeps the percentage. Applies live.
+- `SKILL.md` for coding agents, kept in the plugin folder only. README,
+  LICENSE (MIT).
+- The popup re-checks setup every time it opens.
+- Tests: 41 unit tests, and `tests/lifecycle.sh`, which runs Omarchy's own
+  add / update / remove and `install.sh` in a throwaway home.
+
 ## v0.1.0 — 2026-12-14
 
 - `bin/mouse` (Python stdlib): `list`, `info`, `setup`, with `--json`.

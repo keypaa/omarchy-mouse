@@ -11,26 +11,10 @@ Shipped. `SPEC.md` §4. udev rule, `bin/mouse info`, popup with name,
 firmware and feature table.
 
 ### v0.2: install, fitted into Omarchy
-Getting from nothing to a working plugin in one step, the Omarchy way.
-
-- `omarchy plugin add https://github.com/keypaa/omarchy-mouse` installs it,
-  `omarchy plugin update keypaa.mouse` updates it, `omarchy plugin remove`
-  removes it cleanly. Checked against Omarchy's plugin schema and lifecycle.
-- `install.sh` / `install.sh --uninstall`, same shape as `keys`: idempotent,
-  symlinks only, never replaces what it didn't make. Links `mouse` into
-  `~/.local/bin`, links the plugin folder when cloned elsewhere, puts the
-  widget on the bar, and checks the udev rule.
-- The udev rule from the popup, without a terminal: "Set up" runs a small
-  root helper through `pkexec` (Omarchy's polkit dialog, as its fingerprint
-  setup does), which installs the rule, reloads udev and triggers hidraw.
-  This revises principle 2: the shell never runs sudo, but may ask polkit,
-  and only on a click.
-- Uninstall removes the rule the same way (asks first).
-- A skill (`skill/SKILL.md`, installed for coding agents like `keys`'s) so
-  an agent knows `mouse list/info/setup`, the exit codes, and that it must
-  never write to the mouse beyond the CLI's own commands. It grows with each
-  version's commands.
-- README with install, uninstall and what the rule grants.
+Shipped: `SPEC.md` §4. `omarchy plugin add` works end to end, setup from
+the popup through polkit, `install.sh`, clean uninstall, a `SKILL.md` kept
+in the plugin folder (not installed globally), and a `showPercent` option
+to hide the percentage (hover shows it).
 
 ### v0.3: DPI
 - Read sensor DPI list and current DPI (feature `0x2201` v1, present on the
@@ -48,6 +32,7 @@ Getting from nothing to a working plugin in one step, the Omarchy way.
   from the current Omarchy theme as an option.
 
 ### v0.6: notifications
+- Possibly as a `service` entry point (Omarchy runs those in the background).
 - Low-battery notification (once per discharge, threshold configurable).
 - Connected / disconnected toast.
 

@@ -28,11 +28,14 @@ BarWidget {
   // The power_supply entry in use, like /sys/class/power_supply/hidpp_battery_0.
   property string batteryPath: ""
 
-  // Popup (v0.1). The info is kept until the mouse reconnects.
+  // Popup. On open: `mouse status` (v0.2); if something is missing, the
+  // setup checklist, else `mouse info` (v0.1). Kept until the mouse reconnects.
   property bool popupOpen: false
-  property string infoState: "loading"
+  property string infoState: "loading"   // loading|ok|setup|settingup|asleep|nomouse|error
   property var info: ({})
+  property var setupStatus: ({})
   property string infoError: ""
+  property string setupError: ""
   property bool infoFetched: false
   property bool setupCopied: false
 
@@ -42,31 +45,60 @@ BarWidget {
     return decodeURIComponent(Qt.resolvedUrl(relative).toString().replace(/^file:\/\//, ""))
   }
 
-  readonly property string setupCommand:
-    "sudo install -m 644 '" + localPath("udev/70-keypaa-mouse.rules") + "' /etc/udev/rules.d/70-keypaa-mouse.rules"
-    + " && sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=hidraw"
+  readonly property string mouseBin: localPath("bin/mouse")
+  // The fallback for when no password dialog can show: a terminal line.
+  readonly property string setupCommand: "'" + mouseBin + "' setup --sudo"
 
   onPresentChanged: if (present) infoFetched = false
 
+  function parseJson(output) {
+    try {
+      var data = JSON.parse(String(output || ""))
+      return data && typeof data === "object" ? data : null
+    } catch (e) { return null }
+  }
+
+  // Setup status is asked on every open: it changes outside the popup
+  // (`mouse uninstall`, a new rule). Only the mouse's details are cached.
+  property bool infoForce: false
+
   function fetchInfo(force) {
-    if (!root.live || infoProcess.running) return
-    if (root.infoFetched && !force) return
+    if (!root.live || statusProcess.running || infoProcess.running || setupProcess.running) return
+    root.infoForce = !!force
     if (!root.infoFetched) root.infoState = "loading"
+    statusProcess.running = true
+  }
+
+  function applyStatus(output) {
+    var data = parseJson(output)
+    if (!data) {
+      root.infoState = "error"
+      root.infoError = "no answer from bin/mouse status"
+      return
+    }
+    root.setupStatus = data
+    if (!data.ready) {
+      root.infoState = "setup"
+      return
+    }
+    if (root.infoFetched && !root.infoForce) {
+      root.infoState = "ok"
+      return
+    }
     infoProcess.running = true
     infoTimeout.restart()
   }
 
   function applyInfo(output) {
     infoTimeout.stop()
-    var data
-    try { data = JSON.parse(String(output || "")) } catch (e) { data = null }
-    if (!data || typeof data !== "object") {
+    var data = parseJson(output)
+    if (!data) {
       root.infoState = "error"
-      root.infoError = "no answer from bin/mouse"
+      root.infoError = "no answer from bin/mouse info"
       return
     }
     if (data.error !== undefined) {
-      root.infoState = ({ 2: "nomouse", 3: "noaccess", 4: "asleep" })[data.error] || "error"
+      root.infoState = ({ 2: "nomouse", 3: "setup", 4: "asleep" })[data.error] || "error"
       root.infoError = String(data.message || "").slice(0, 200)
       root.infoFetched = false
       return
@@ -74,13 +106,50 @@ BarWidget {
     root.info = data
     root.infoState = "ok"
     root.infoFetched = true
-    root.setupCopied = false
+    root.setupError = ""
+  }
+
+  function runSetup() {
+    if (!root.live || setupProcess.running) return
+    root.setupError = ""
+    root.infoState = "settingup"
+    setupProcess.outDone = false
+    setupProcess.exitCode = -1
+    setupProcess.running = true
+  }
+
+  // Exit 0: set up, read the mouse. 5: the dialog was dismissed, back to the
+  // checklist as it was. Anything else: the checklist, with the reason.
+  function finishSetup() {
+    var code = setupProcess.exitCode
+    var data = parseJson(setupOut.text)
+    if (data) root.setupStatus = data
+    if (code === 0) {
+      root.infoFetched = false
+      root.fetchInfo(true)
+      return
+    }
+    root.infoState = "setup"
+    if (code !== 5) {
+      var lines = String(setupErr.text || "").trim().split("\n")
+      root.setupError = (lines[lines.length - 1] || ("exit " + code)).slice(0, 200)
+    }
+  }
+
+  Process {
+    id: statusProcess
+    running: false
+    command: ["python3", "-I", "-B", root.mouseBin, "status", "--json", "--no-bar"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: root.applyStatus(text)
+    }
   }
 
   Process {
     id: infoProcess
     running: false
-    command: ["python3", "-I", root.localPath("bin/mouse"), "info", "--json"]
+    command: ["python3", "-I", "-B", root.mouseBin, "info", "--json"]
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: root.applyInfo(text)
@@ -98,6 +167,23 @@ BarWidget {
     }
   }
 
+  // No timeout: it waits on the password dialog.
+  Process {
+    id: setupProcess
+    property bool outDone: false
+    property int exitCode: -1
+    running: false
+    command: ["python3", "-I", "-B", root.mouseBin, "setup", "--json"]
+    stdout: StdioCollector {
+      id: setupOut
+      waitForEnd: true
+      onStreamFinished: { setupProcess.outDone = true; setupProcess.settle() }
+    }
+    stderr: StdioCollector { id: setupErr; waitForEnd: true }
+    onExited: function(code) { setupProcess.exitCode = code; setupProcess.settle() }
+    function settle() { if (outDone && exitCode !== -1) root.finishSetup() }
+  }
+
   Process {
     id: copyProcess
     running: false
@@ -106,6 +192,11 @@ BarWidget {
   }
 
   readonly property int lowThreshold: root.setting("lowThreshold", 15)
+  // omarchy bar set keypaa.mouse showPercent false: icon only; the tooltip
+  // still says the percentage. A preview can set it directly.
+  property var showPercentOverride: undefined
+  readonly property bool showPercent: showPercentOverride !== undefined
+    ? !!showPercentOverride : root.setting("showPercent", true) !== false
   readonly property bool charging: batteryStatus === "Charging" || batteryStatus === "Full"
   readonly property bool low: present && !charging && capacity >= 0 && capacity <= lowThreshold
 
@@ -217,7 +308,8 @@ BarWidget {
     bar: root.bar
     text: !root.present
       ? root.glyphMouseOff
-      : root.glyphMouse + " " + strings.t("label.percent").arg(Commons.I18n.formatNumber(root.capacity))
+      : root.glyphMouse
+        + (root.showPercent ? " " + strings.t("label.percent").arg(Commons.I18n.formatNumber(root.capacity)) : "")
         + (root.charging ? " " + root.glyphCharging : "")
     dimmed: !root.present
     active: root.low
@@ -256,10 +348,13 @@ BarWidget {
       errorText: root.infoError
       fallbackName: root.model
       setupCopied: root.setupCopied
+      setupStatus: root.setupStatus
+      setupError: root.setupError
       batteryText: root.present
         ? strings.t("card.battery").arg(Commons.I18n.formatNumber(root.capacity)).arg(root.statusText())
         : strings.t("tooltip.absent")
       onCopySetupRequested: if (!copyProcess.running) copyProcess.running = true
+      onSetupRequested: root.runSetup()
     }
   }
 }

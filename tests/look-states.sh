@@ -20,6 +20,9 @@ look normal   --set live=false present=true capacity=56 batteryStatus=Dischargin
 look charging --set live=false present=true capacity=80 batteryStatus=Charging voltage=4.10
 look low      --set live=false present=true capacity=9 batteryStatus=Discharging voltage=3.55
 look absent   --set live=false present=false
+look icon-only          --set live=false showPercentOverride=false present=true capacity=56 batteryStatus=Discharging
+look icon-only-charging --set live=false showPercentOverride=false present=true capacity=80 batteryStatus=Charging
+look icon-only-low      --set live=false showPercentOverride=false present=true capacity=9 batteryStatus=Discharging
 # The popup's content (v0.1), rendered by its own harness.
 card() {
   local name=$1; shift
@@ -33,7 +36,11 @@ m = FakeMouse(); print(json.dumps(info.read_info(hidpp.Transport(m, clock=FakeCl
 battery="batteryText=Battery 56% · on battery"
 card ok        infoState=ok "info=$info" "$battery"
 card loading   infoState=loading fallbackName="G Pro Wireless Gaming Mouse" "$battery"
-card noaccess  infoState=noaccess fallbackName="G Pro Wireless Gaming Mouse" "$battery"
+name='fallbackName=G Pro Wireless Gaming Mouse'
+card setup     infoState=setup "$name" "$battery" 'setupStatus={"cli":"missing","rule":"missing","access":"missing","ready":false}'
+card setup-cli infoState=setup "$name" "$battery" 'setupStatus={"cli":"missing","rule":"ready","access":"ready","ready":false}'
+card settingup infoState=settingup "$name" "$battery" 'setupStatus={"cli":"ready","rule":"missing","access":"missing","ready":false}'
+card setup-failed infoState=setup "$name" "$battery" 'setupStatus={"cli":"ready","rule":"outdated","access":"missing","ready":false}' "setupError=fail  bin/mouse-root install exited 1"
 card asleep    infoState=asleep fallbackName="G Pro Wireless Gaming Mouse" "batteryText=Mouse not connected"
 card error     infoState=error errorText="bin/mouse took longer than 3s" "$battery"
 # Criterion 6: markup-shaped device text must show as typed, not render.
