@@ -6,5 +6,19 @@
   "status.charging": "charging",
   "status.full": "full",
   "status.discharging": "on battery",
-  "status.unknown": "status unknown"
+  "status.unknown": "status unknown",
+  "card.battery": "Battery %1% · %2",
+  "card.firmware": "Firmware %1 (build %2) · HID++ %3",
+  "card.features": {
+    "one": "%1 feature",
+    "other": "%1 features"
+  },
+  "card.loading": "Asking the mouse…",
+  "card.asleep": "The mouse is asleep or off. Move it, then right-click to try again.",
+  "card.nomouse": "No Logitech wireless mouse found.",
+  "card.error": "Could not read the mouse: %1",
+  "card.noaccess": "To read more from the mouse, it needs a one-time udev rule (installed with sudo).",
+  "card.copySetup": "Copy install command",
+  "card.copied": "Copied: paste it in a terminal",
+  "card.noaccessHint": "Then unplug and replug the receiver. `bin/mouse setup` explains it too."
 }

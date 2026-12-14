@@ -51,27 +51,29 @@ keypaa.mouse/
   Popup*.qml           details and controls (v0.1+)
   i18n/en.json, fr.json
   bin/mouse            Python CLI, stdlib only (v0.1+), JSON out
-  hidpp/               HID++ 2.0 framing, feature lookup, per-feature modules
+  mouselib/            HID++ 2.0 transport, feature lookup, per-feature readers
   devices/             per-device quirks, keyed by HID product id (4079 first)
   udev/70-keypaa-mouse.rules
-  tests/               pytest for the protocol, QML checks for the widget
+  tests/               unittest for the protocol (python3 -m unittest discover -s tests),
+                       look-states.sh / look-card.sh for the widget and popup
   SPEC.md ROADMAP.md CHANGELOG.md
 ```
 
 - **v0.0** reads sysfs straight from QML; there is no helper yet.
 - **From v0.1** the widget calls `bin/mouse <cmd> --json` and renders its
   answer. The CLI is also usable on its own in a terminal.
-- **HID++ layer**: long reports (`0x11`, 20 bytes) to device index 1,
+- **HID++ layer**: long reports (`0x11`, 20 bytes) written to the mouse's
+  own hidraw node (the receiver's driver routes them to the right device),
   `feature index = Root.getFeature(featureId)`, a software id in the low
   nibble to match replies to our requests, a 1s timeout, and error replies
-  (`0xFF`) turned into readable errors. Long-term, the kernel driver keeps
-  the device open too; we only send requests and match our own replies.
+  (`0xFF`) turned into readable errors. The kernel driver keeps the device
+  open too; we only send requests and match our own replies.
 
 ## 4. Per-version specs
 
-Each version gets its own section in `ROADMAP.md` with **scope**, **out of
-scope** and **acceptance criteria** written before code. The detailed spec
-for the first version is below; later ones are written when we reach them.
+Each version gets a section here with **scope**, **out of scope** and
+**acceptance criteria**, written and agreed before code. `ROADMAP.md` keeps
+the one-paragraph sketches of the versions not specced yet.
 
 ### v0.0: battery in the bar
 
@@ -103,3 +105,94 @@ for the first version is below; later ones are written when we reach them.
 4. Turning the mouse off shows **absent** within 60s; turning it back on
    shows the percentage again within 60s.
 5. No process is started: the widget reads files only.
+
+### v0.1: talk HID++ (read-only)
+
+First direct contact with the mouse: find it, ask what it is and what it can
+do, show that in a popup. Nothing is written to the mouse's settings.
+
+**Facts this rests on** (checked 2026-12-14, without root)
+
+- The mouse's own node (`hidraw3`, driver `logitech-hidpp-device`, HID id
+  `0003:046D:4079`) declares HID++ report ids `0x10` (short, 7 bytes) and
+  `0x11` (long, 20 bytes). The receiver's node (`hidraw2`) has them too.
+- Its udev parent chain carries `ATTRS{idVendor}=="046d"`; no rule on this
+  machine gives the user access to it yet.
+- Unverified until the first probe: the feature list. Expected on a G Pro
+  Wireless: `0x0000` Root, `0x0001` FeatureSet, `0x0003` DeviceInformation,
+  `0x0005` DeviceName, `0x1001` BatteryVoltage, `0x1D4B` WirelessStatus,
+  `0x2201` AdjustableDPI, `0x8060` ReportRate, `0x8070` ColorLedEffects,
+  `0x8100` OnboardProfiles. v0.1 records what is really there.
+
+**Scope**
+
+1. **Access, once.** `udev/70-keypaa-mouse.rules`:
+   `SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", TAG+="uaccess"`, which
+   gives the logged-in user (and only while logged in) read/write on Logitech
+   hidraw nodes, the same scope Solaar's rule uses. `bin/mouse setup` prints
+   the three commands to install it (copy, `udevadm control --reload`,
+   `udevadm trigger`); it never runs sudo itself.
+2. **Finding the mouse.** Walk `/sys/class/hidraw/*/device/uevent`, keep
+   nodes whose `HID_ID` vendor is `046D` and whose driver is
+   `logitech-hidpp-device` (a device, not a receiver). Prefer product `4079`.
+3. **Transport** (`mouselib/hidpp.py`): send long reports, read with
+   `select` and a 1s timeout, match on report id + feature index +
+   function + our software id (`0xA`); skip anything else (the kernel's
+   replies, notifications). HID++ error replies (`0xFF`) become typed errors.
+4. **Read-only by construction.** The transport holds an allow-list of
+   `(featureId, function)` pairs and refuses anything else before writing:
+   - Root `0x0000`: getFeature (0), getProtocolVersion (1)
+   - FeatureSet `0x0001`: getCount (0), getFeatureId (1)
+   - DeviceInformation `0x0003`: getDeviceInfo (0), getFwInfo (1),
+     getSerialNumber (2) when present
+   - DeviceName `0x0005`: getCount (0), getDeviceName (1), getType (2)
+5. **CLI** `bin/mouse` (Python 3 stdlib, run with `-I`):
+   - `mouse list [--json]`: HID++ mice found, with node, product id, online.
+   - `mouse info [--json]`: name, type, protocol version, firmware entities
+     (type, name, version, build), model id, and the feature table (id,
+     index, version, flags obsolete/hidden/engineering, a readable name for
+     known ids). Serial only with `--serial`, never by default.
+   - `mouse setup`: the udev install commands, and whether access works now.
+   - Exit codes: 0 ok, 2 no mouse found, 3 no permission (rule missing), 4
+     mouse not answering (off or asleep), 1 anything else. `--json` errors
+     are `{"error": code, "message": "..."}` on stdout.
+6. **Popup** (`PopupCard`, opens on left click; right click refreshes):
+   - Header: device name (from HID++, plain text), battery line from v0.0.
+   - Firmware version, protocol version.
+   - "N features": a compact list of names, unknown ids shown as hex.
+   - **No access** state (exit 3): a short explanation and a button that
+     copies the install command to the clipboard.
+   - **Not answering** state (exit 4): "Mouse asleep or off" and the v0.0
+     battery line if sysfs still has it.
+   - Runs `bin/mouse info --json` only when the popup opens (and on right
+     click), with a 3s process timeout. The result is kept until the mouse
+     reconnects (sysfs `online` goes 0 → 1) so reopening is instant.
+7. **Fixtures.** `tests/fixtures/gpro-4079.json`: the request/reply pairs
+   from the first real probe of this mouse (serial removed), so tests run
+   without hardware.
+
+**Out of scope**: any write to mouse settings (DPI, rate, LEDs come in
+v0.2+), notifications, the receiver's own registers (HID++ 1.0), other
+mice beyond "the list works", changing how the bar's battery is read.
+
+**Acceptance criteria**
+
+1. Without the rule: `mouse info` exits 3 with a message naming
+   `mouse setup`; the popup shows the no-access state; nothing crashes.
+2. After installing the rule (by you, with sudo) and replugging the
+   receiver: `ls -l /dev/hidraw3` shows an ACL for your user, and
+   `mouse info` exits 0 and prints the name "G Pro…", firmware and a feature
+   table that includes at least `0x0000`, `0x0001`, `0x0005`.
+3. Mouse switched off: `mouse info` exits 4 within 2s; the popup shows
+   "asleep or off".
+4. `python3 -m unittest discover -s tests` passes without the mouse, using the fixtures: framing,
+   reply matching (a stray kernel reply and a notification are skipped),
+   error replies, timeouts, and **every non-allow-listed function is
+   refused before anything is written**.
+5. The serial number appears nowhere unless `--serial` is passed (test).
+6. Device text with markup (`<img src=…>`) renders as plain text in the
+   popup (QML check with `--set`).
+7. With the popup closed, the widget starts no process (same as v0.0).
+8. `tests/look-states.sh` also renders the popup states: info, no access,
+   not answering. The popup's content is `InfoCard.qml`, rendered by
+   `tests/look-card.sh` (the bar preview only grabs the bar strip).

@@ -2,12 +2,16 @@
   "schemaVersion": 1,
   "id": "keypaa.mouse",
   "name": "Mouse",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "author": "keypaa",
   "license": "MIT",
-  "description": "Battery level of a Logitech wireless mouse (G Pro Wireless first) in the bar.",
-  "kinds": ["bar-widget"],
-  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "description": "A Logitech wireless mouse (G Pro Wireless first) in the bar: battery, and what the mouse says about itself over HID++.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
   "barWidget": {
     "displayName": "Mouse",
     "description": "Shows your wireless mouse's battery.",

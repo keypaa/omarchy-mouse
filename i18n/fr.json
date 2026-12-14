@@ -6,5 +6,19 @@
   "status.charging": "en charge",
   "status.full": "chargée",
   "status.discharging": "sur batterie",
-  "status.unknown": "état inconnu"
+  "status.unknown": "état inconnu",
+  "card.battery": "Batterie %1 % · %2",
+  "card.firmware": "Firmware %1 (build %2) · HID++ %3",
+  "card.features": {
+    "one": "%1 fonction",
+    "other": "%1 fonctions"
+  },
+  "card.loading": "Interrogation de la souris…",
+  "card.asleep": "La souris est en veille ou éteinte. Bougez-la, puis clic droit pour réessayer.",
+  "card.nomouse": "Aucune souris sans fil Logitech trouvée.",
+  "card.error": "Lecture de la souris impossible : %1",
+  "card.noaccess": "Pour en lire plus, la souris a besoin d'une règle udev, installée une fois avec sudo.",
+  "card.copySetup": "Copier la commande d'installation",
+  "card.copied": "Copiée : collez-la dans un terminal",
+  "card.noaccessHint": "Puis débranchez et rebranchez le récepteur. `bin/mouse setup` l'explique aussi."
 }

@@ -1,0 +1,4 @@
+# keypaa.mouse: let the logged-in user talk HID++ to Logitech devices.
+# uaccess grants the active seat's user read/write via an ACL, only while
+# they are logged in. Same reach as Solaar's rule. See SPEC.md §4 v0.1.
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", TAG+="uaccess"

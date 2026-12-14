@@ -1,0 +1,13 @@
+#!/usr/bin/env -S python3 -I
+"""mouse: Logitech HID++ mice on Omarchy. See `mouse --help`."""
+
+import os
+import sys
+
+# Resolve a ~/.local/bin symlink to find the repo, then import its package.
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+sys.path.insert(0, ROOT)
+
+from mouselib.cli import main  # noqa: E402
+
+sys.exit(main())

@@ -5,9 +5,10 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 
-// v0.0: the mouse's battery, read from the files the kernel's
-// logitech-hidpp driver keeps in /sys/class/power_supply/hidpp_battery_N/.
-// Reads files only; starts no process.
+// The mouse's battery, read from the files the kernel's logitech-hidpp
+// driver keeps in /sys/class/power_supply/hidpp_battery_N/ (v0.0), and a
+// popup with what the mouse says about itself over HID++ (v0.1), from
+// `bin/mouse info --json`. That process runs only when the popup opens.
 BarWidget {
   id: root
   moduleName: "keypaa.mouse"
@@ -26,6 +27,83 @@ BarWidget {
 
   // The power_supply entry in use, like /sys/class/power_supply/hidpp_battery_0.
   property string batteryPath: ""
+
+  // Popup (v0.1). The info is kept until the mouse reconnects.
+  property bool popupOpen: false
+  property string infoState: "loading"
+  property var info: ({})
+  property string infoError: ""
+  property bool infoFetched: false
+  property bool setupCopied: false
+
+  function close() { popupOpen = false }
+
+  function localPath(relative) {
+    return decodeURIComponent(Qt.resolvedUrl(relative).toString().replace(/^file:\/\//, ""))
+  }
+
+  readonly property string setupCommand:
+    "sudo install -m 644 '" + localPath("udev/70-keypaa-mouse.rules") + "' /etc/udev/rules.d/70-keypaa-mouse.rules"
+    + " && sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=hidraw"
+
+  onPresentChanged: if (present) infoFetched = false
+
+  function fetchInfo(force) {
+    if (!root.live || infoProcess.running) return
+    if (root.infoFetched && !force) return
+    if (!root.infoFetched) root.infoState = "loading"
+    infoProcess.running = true
+    infoTimeout.restart()
+  }
+
+  function applyInfo(output) {
+    infoTimeout.stop()
+    var data
+    try { data = JSON.parse(String(output || "")) } catch (e) { data = null }
+    if (!data || typeof data !== "object") {
+      root.infoState = "error"
+      root.infoError = "no answer from bin/mouse"
+      return
+    }
+    if (data.error !== undefined) {
+      root.infoState = ({ 2: "nomouse", 3: "noaccess", 4: "asleep" })[data.error] || "error"
+      root.infoError = String(data.message || "").slice(0, 200)
+      root.infoFetched = false
+      return
+    }
+    root.info = data
+    root.infoState = "ok"
+    root.infoFetched = true
+    root.setupCopied = false
+  }
+
+  Process {
+    id: infoProcess
+    running: false
+    command: ["python3", "-I", root.localPath("bin/mouse"), "info", "--json"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: root.applyInfo(text)
+    }
+  }
+
+  Timer {
+    id: infoTimeout
+    interval: 3000
+    onTriggered: {
+      if (!infoProcess.running) return
+      infoProcess.running = false
+      root.infoState = "error"
+      root.infoError = "bin/mouse took longer than 3s"
+    }
+  }
+
+  Process {
+    id: copyProcess
+    running: false
+    command: ["wl-copy", "--", root.setupCommand]
+    onExited: function(exitCode) { root.setupCopied = exitCode === 0 }
+  }
 
   readonly property int lowThreshold: root.setting("lowThreshold", 15)
   readonly property bool charging: batteryStatus === "Charging" || batteryStatus === "Full"
@@ -150,6 +228,38 @@ BarWidget {
           .arg(Commons.I18n.formatNumber(root.capacity))
           .arg(root.statusText())
           .arg(Commons.I18n.formatNumber(root.voltage, 2))
-    onPressed: function(mouseButton) { root.refresh(true) }
+    onPressed: function(mouseButton) {
+      root.refresh(true)
+      if (mouseButton === Qt.RightButton) {
+        root.fetchInfo(true)
+      } else if (mouseButton === Qt.LeftButton) {
+        root.popupOpen = !root.popupOpen
+        if (root.popupOpen) root.fetchInfo(false)
+      }
+    }
+  }
+
+  PopupCard {
+    id: popup
+    anchorItem: root
+    bar: root.bar
+    owner: root
+    open: root.popupOpen
+    contentWidth: popup.fittedContentWidth(Style.space(300))
+    contentHeight: popup.fittedContentHeight(card.implicitHeight)
+
+    InfoCard {
+      id: card
+      width: parent.width
+      infoState: root.infoState
+      info: root.info
+      errorText: root.infoError
+      fallbackName: root.model
+      setupCopied: root.setupCopied
+      batteryText: root.present
+        ? strings.t("card.battery").arg(Commons.I18n.formatNumber(root.capacity)).arg(root.statusText())
+        : strings.t("tooltip.absent")
+      onCopySetupRequested: if (!copyProcess.running) copyProcess.running = true
+    }
   }
 }
