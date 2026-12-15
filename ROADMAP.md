@@ -31,11 +31,6 @@ opt-in connected / disconnected toasts, from a `service` that runs once for
 the whole shell. Reads sysfs only. Also fixes lighting: breathe, cycle and
 a Default button (effects are sent by position).
 
-### v0.6: buttons and profiles
-- Reading and showing the onboard profiles (buttons, levels, rate).
-  Editing them writes flash, which the write rule forbids unless the user
-  changes it.
-
 ### v1.0: other mice
 - Capabilities fully driven by the feature table; `devices/` for quirks.
 
@@ -43,3 +38,9 @@ a Default button (effects are sent by position).
 The G Pro refuses a live rate change in onboard mode (gate of the first
 v0.4 spec, `SPEC.md` §4). Possible only if host mode turns out to be undone
 by a power-off, which needs the user's go-ahead to check.
+
+### Dropped: buttons and profiles (was v0.6)
+Out of scope (the user, 2026-12-15): this G Pro uses a single profile and
+only its two side buttons beyond the basics, so showing or remapping them
+adds nothing. Editing profiles would also write flash, which the write rule
+forbids.
