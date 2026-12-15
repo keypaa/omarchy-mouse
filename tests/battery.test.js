@@ -6,61 +6,89 @@ function load(f) {
 }
 const B = load("Battery.js"), F = load("Follow.js")
 const MIN = 60000
-// readings every 5 min: [[minute, capacity, status], ...]
-function run(rows, present = true) {
-  let s = []
-  rows.forEach(([t, c, st]) => { s = B.add(s, { at: t * MIN, capacity: c, status: st || "Discharging", present }) })
+// readings: [[minute, capacity, status], ...], recorded as the service would
+function run(rows, present = true, samples = []) {
+  let s = samples
+  rows.forEach(([t, c, st]) => { s = B.record(s, { at: t * MIN, capacity: c, status: st || "Discharging", present }) })
   return s
 }
-const steady = (from, n, cap, perStep, st) => Array.from({ length: n }, (_, i) => [from + i * 5, cap - i * perStep, st])
+const every = (from, to, step, cap, st) => { const r = []; for (let t = from; t <= to; t += step) r.push([t, cap(t), st]); return r }
 
 const tests = {
-  "steady drain: 1% per 10 min at 60% is 600 min": () => {
-    const rows = Array.from({ length: 13 }, (_, i) => [i * 5, 66 - Math.floor(i / 2), "Discharging"])  // 60 min, 66 -> 60
-    const e = B.estimate(run(rows))
-    assert.strictEqual(e.kind, "left")
-    assert.ok(Math.abs(e.minutes - 600) <= 70, String(e.minutes))
+  "the G Pro case: 1 point in an hour is enough": () => {
+    const e = B.estimate(run(every(0, 60, 1, t => (t < 30 ? 95 : 94))))
+    assert.ok(e && e.kind === "left", JSON.stringify(e))
+    assert.ok(e.minutes > 3000 && e.minutes < 14 * 1440, String(e.minutes))   // days, not hidden
   },
-  "too little data: nothing": () => {
-    assert.strictEqual(B.estimate(run([[0, 60], [5, 60], [10, 59]])), null)
-    assert.strictEqual(B.estimate(run(Array.from({ length: 13 }, (_, i) => [i * 5, 60]))), null)  // no drop
+  "under an hour, or no drop: nothing": () => {
+    assert.strictEqual(B.estimate(run(every(0, 50, 1, t => (t < 25 ? 95 : 94)))), null)
+    assert.strictEqual(B.estimate(run(every(0, 120, 1, () => 94))), null)
     assert.strictEqual(B.estimate([]), null)
   },
-  "the first 15 min after unplugging are ignored": () => {
-    // charging, then unplug at 100 with a fake high start: 91 -> 60 in the first 15 min
-    const rows = [[0, 80, "Charging"], [5, 85, "Charging"], [10, 91, "Discharging"], [15, 70, "Discharging"], [20, 62, "Discharging"],
-                  ...Array.from({ length: 8 }, (_, i) => [25 + i * 5, 60 - Math.floor(i / 2)])]  // 25..60: 60 -> 57
-    const e = B.estimate(run(rows))
-    assert.ok(e && e.minutes > 300, JSON.stringify(e))   // ~ 57% at 1%/10min, not the fake 91->57 slope
+  "a least-squares fit, not first and last": () => {
+    // 1 point per 10 min, with a spurious +2 bump in the middle
+    const e = B.estimate(run(every(0, 120, 5, t => 80 - Math.floor(t / 10) + (t === 60 ? 2 : 0))))
+    assert.ok(Math.abs(e.minutes - 680) < 80, String(e.minutes))   // ~68% left at 0.1/min
   },
-  "charging: full in": () => {
-    const rows = Array.from({ length: 7 }, (_, i) => [i * 5, 50 + i * 2, "Charging"])  // 30 min, +12
+  "settle after a real unplug only": () => {
+    // charged to 100, unplugged: reads 100 then falls fast to 96 in 15 min, then 1 per 10 min
+    const rows = [[0, 99, "Charging"], [5, 100, "Full"],
+                  ...every(10, 25, 1, t => 100 - Math.floor((t - 10) * 4 / 15)),
+                  ...every(26, 100, 1, t => 96 - Math.floor((t - 26) / 10))]
     const e = B.estimate(run(rows))
+    assert.ok(e && e.minutes > 700, JSON.stringify(e))   // ~89% at 0.1/min, not the fake fast start
+  },
+  "no settle after a restart: the run starts at once": () => {
+    // first reading ever is already discharging (a shell restart): 61 min, 1 point
+    const e = B.estimate(run(every(0, 61, 1, t => (t < 40 ? 94 : 93))))
+    assert.ok(e, "expected an estimate")
+  },
+  "a restart in the middle keeps the run (readings from the file)": () => {
+    const before = run(every(0, 40, 1, t => (t < 30 ? 95 : 94)))
+    const reloaded = B.load(JSON.parse(JSON.stringify(before)))
+    const after = run(every(45, 65, 1, () => 94), true, reloaded)
+    assert.ok(B.estimate(after), "estimate after a reload")
+  },
+  "load drops junk and sorts": () => {
+    const l = B.load([{ at: 5, capacity: 50, status: "Discharging", present: true }, null, { at: "x" }, { at: 1, capacity: 51, status: "Discharging", present: 1 }, "nope"])
+    assert.deepStrictEqual(l.map(s => s.at), [1, 5])
+    assert.deepStrictEqual(B.load("nope"), [])
+  },
+  "record: only news, or every 10 min; keeps 24 h": () => {
+    let s = run([[0, 90], [1, 90], [2, 90]])
+    assert.strictEqual(s.length, 1)
+    s = run([[10, 90]], true, s)
+    assert.strictEqual(s.length, 2)
+    s = run([[11, 89]], true, s)
+    assert.strictEqual(s.length, 3)
+    const long = run(every(0, 30 * 60, 10, () => 90))
+    assert.ok(long[long.length - 1].at - long[0].at <= 24 * 60 * MIN)
+  },
+  "charging: 15 min and 2 points": () => {
+    assert.strictEqual(B.estimate(run(every(0, 10, 1, t => 50 + Math.floor(t / 2), "Charging"))), null)
+    const e = B.estimate(run(every(0, 20, 1, t => 50 + Math.floor(t / 2), "Charging")))
     assert.strictEqual(e.kind, "full")
-    assert.strictEqual(e.minutes, Math.round((100 - 62) / (12 / 30)))
+    assert.ok(Math.abs(e.minutes - 80) < 10, String(e.minutes))   // 60% at 0.5/min
   },
   "a status flip starts a new run": () => {
-    const rows = [...Array.from({ length: 13 }, (_, i) => [i * 5, 70 - i, "Discharging"]), [65, 58, "Charging"], [70, 60, "Charging"]]
+    const rows = [...every(0, 120, 5, t => 80 - Math.floor(t / 10)), [125, 68, "Charging"], [130, 70, "Charging"]]
     assert.strictEqual(B.estimate(run(rows)), null)
   },
-  "full, unknown or absent: nothing": () => {
-    assert.strictEqual(B.estimate(run(Array.from({ length: 13 }, (_, i) => [i * 5, 100, "Full"]))), null)
-    assert.strictEqual(B.estimate(run(Array.from({ length: 13 }, (_, i) => [i * 5, 60 - i]), false)), null)
+  "full, absent: nothing": () => {
+    assert.strictEqual(B.estimate(run(every(0, 120, 5, () => 100, "Full"))), null)
+    assert.strictEqual(B.estimate(run(every(0, 120, 5, t => 90 - Math.floor(t / 10)), false)), null)
   },
-  "over 99 h: nothing": () => {
-    const rows = Array.from({ length: 13 }, (_, i) => [i * 5, i < 6 ? 99 : 96, "Discharging"])  // 3 in 60 min at 96% = 32 h: fine
-    assert.ok(B.estimate(run(rows)))
-    const slow = Array.from({ length: 73 }, (_, i) => [i * 5, i < 72 ? 99 : 96, "Discharging"])  // 3 in 6 h at 96% = 192 h
-    assert.strictEqual(B.estimate(run(slow)), null)
+  "over 14 days: nothing": () => {
+    // 1 point in 23 h at 99%: ~95 days
+    const rows = every(0, 23 * 60, 30, t => (t < 23 * 60 ? 100 : 99))
+    assert.strictEqual(B.estimate(run(rows)), null)
   },
-  "keeps 6 h": () => {
-    const s = run(Array.from({ length: 100 }, (_, i) => [i * 5, 90]))
-    assert.ok(s[s.length - 1].at - s[0].at <= 6 * 60 * MIN)
-  },
-  "rounding": () => {
+  "short forms": () => {
     assert.deepStrictEqual(B.rounded(42), { unit: "min", value: 40 })
     assert.deepStrictEqual(B.rounded(2), { unit: "min", value: 5 })
     assert.deepStrictEqual(B.rounded(845), { unit: "h", value: 14 })
+    assert.deepStrictEqual(B.rounded(47 * 60), { unit: "h", value: 47 })
+    assert.deepStrictEqual(B.rounded(94 * 60), { unit: "d", value: 4 })
   },
   "follow: mode off never writes": () => {
     let s = F.initialState("#111111")

@@ -38,7 +38,7 @@ Shipped: essentials only, icons and tooltips; details moved to `mouse info`.
 Shipped: a picker with hex field and eyedropper; one remembered colour.
 
 ### v0.8: Theme mode and battery time left
-Shipped. The time-left estimate is still to be checked on the real mouse.
+Shipped; the estimate reworked in v0.9.3 (still to be seen on the real mouse).
 
 ### v0.9: public release
 Shipped: README for newcomers, history checked, repo public.

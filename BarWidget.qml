@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
@@ -266,27 +267,37 @@ BarWidget {
     onExited: root.nextSetting()
   }
 
-  // v0.8: battery time left, from readings kept in memory (6 h at most).
+  // v0.9.3: battery time left, from the readings the service keeps in
+  // $XDG_STATE_HOME/omarchy-mouse/battery.json (one keeper for all bars).
   property var batterySamples: []
+  FileView {
+    id: readingsView
+    path: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") || "") + "/.local/state") + "/omarchy-mouse/battery.json"
+    watchChanges: true
+    printErrors: false
+    onLoaded: {
+      var parsed = null
+      try { parsed = JSON.parse(text()) } catch (e) { parsed = null }
+      root.batterySamples = Estimate.load(parsed && parsed.readings)
+    }
+    onLoadFailed: root.batterySamples = []
+    onFileChanged: reload()
+  }
+  // The file may not exist yet when this starts; look again with the battery.
+  Connections {
+    target: battery
+    function onRefreshed() { if (root.live) readingsView.reload() }
+  }
   readonly property var estimate: Estimate.estimate(root.batterySamples)
   // v0.8.1: short, no sentence; the battery glyph says charging or not.
   readonly property string timeText: {
     if (!root.estimate) return ""
     var r = Estimate.rounded(root.estimate.minutes)
-    return strings.t(r.unit === "h" ? "time.hours" : "time.minutes").arg(Commons.I18n.formatNumber(r.value))
+    return strings.t(r.unit === "d" ? "time.days" : r.unit === "h" ? "time.hours" : "time.minutes").arg(Commons.I18n.formatNumber(r.value))
   }
   // Which the popup shows, % or time; kept while the shell runs.
   property bool showTime: false
 
-  Connections {
-    target: battery
-    function onRefreshed() {
-      if (!root.live) return
-      root.batterySamples = Estimate.add(root.batterySamples, {
-        at: Date.now(), capacity: battery.capacity, status: battery.batteryStatus, present: battery.present
-      })
-    }
-  }
 
   // hyprpicker's overlay takes the pointer, so the popup closes; it opens
   // again with the picked colour in the picker. Cancelling just ends.

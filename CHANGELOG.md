@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.9.3 — 2026-12-15
+
+- The time left now shows up on a slow-draining mouse: it needs a 1-point
+  drop over an hour (was 3 points), fits all the readings, skips 15 min only
+  after a real unplug, and shows days ("4d") up to 14 days.
+- The service keeps a day of battery readings in
+  `~/.local/state/omarchy-mouse/battery.json`, so shell restarts don't start
+  the wait over; every bar reads the same file.
+- The tooltip says what it waits for.
+
 ## v0.9.2 — 2026-12-15
 
 - A **My mouse** issue form for reports from other mice: model, connection,

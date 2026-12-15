@@ -1155,3 +1155,61 @@ templates, and "New issue" asks signed-out visitors to sign in, so the
 file page was the public check. Field titles show Markdown as typed, so
 their backticks were dropped. The README link points at
 `issues/new?template=my-mouse.yml`.
+
+### v0.9.3: a time left that shows up
+
+v0.8 never showed a time on the user's G Pro: 48 min after a shell restart
+it had gone 95% → 94% (it drains about 1 point an hour), and the estimate
+wanted a 3-point drop. Also: the tooltip said "30 min" when the real wait
+was 15 min + 30 min + 3 points; the 15-min settle applied after every shell
+restart, not only after unplugging; readings lived in each widget's memory,
+so every restart started over; and anything past 99 h was hidden, which on
+this mouse is most of a charge.
+
+**Scope**
+1. **One keeper of readings**: the service (one per shell) records a
+   reading when the %, the status or presence changes, and at least every
+   10 min, keeping 24 h. It saves them to
+   `$XDG_STATE_HOME/omarchy-mouse/battery.json` (default
+   `~/.local/state/…`): readings only (time, %, status, present), never
+   in the plugin folder, nothing sent to the mouse. A missing or broken
+   file starts empty. The widgets read that file (watched) instead of
+   keeping their own.
+2. **Estimate** (Battery.js):
+   - the rate is a least-squares fit over the current run, not first vs
+     last;
+   - discharging needs ≥ 60 min and a drop of ≥ 1 point; charging needs
+     ≥ 15 min and a rise of ≥ 2 points;
+   - the 15-min settle applies only when the run starts right after a
+     Charging or Full reading (a real unplug), not after a restart;
+   - nothing past 14 days.
+3. **Short form**: under 90 min "50min"; under 48 h "14h"; else "4d"
+   (French "50 min", "14 h", "4 j").
+4. **Tooltip** while there's no estimate: "Time left: once the % starts
+   dropping (about an hour unplugged)"; while charging: "Time to full:
+   after 15 min charging".
+5. README: the state file in "What setup changes on your system" (and that
+   `mouse uninstall` leaves it; it's a few KB, safe to delete).
+
+**Out of scope**: using voltage instead of %, charts of the history.
+
+**Acceptance criteria**
+1. Node tests: a 1-point drop over 60 min gives an estimate; a fit over a
+   noisy run; settle only after Charging/Full; restart in the middle of a
+   run keeps it (readings from the file); 14-day cap; the three short
+   forms.
+2. A shell restart keeps the readings (the file survives, the estimate
+   comes back at once).
+3. On the user's mouse: a time appears about an hour after the last
+   charge or restart-from-empty, and the click shows it.
+4. All earlier tests, CI and checks pass.
+
+**Result (2026-12-15)**: built as specified. Node tests cover each rule
+(13 for the estimate). On the user's machine the service created the state
+file and its reading survived `omarchy restart shell` unchanged (criterion
+2). Known limit: with whole-number %, the first hour sees one step, so the
+first estimate leans pessimistic (about 2× on this mouse) and settles as
+more steps arrive. The widget also re-reads the file on each battery check,
+since watching a file that doesn't exist yet may never fire. **Not checked
+on the real mouse**: a time appearing (criterion 3); the user chose to ship
+first. Tests, CI, renders, lifecycle and validate pass.

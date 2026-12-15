@@ -5,6 +5,7 @@ import qs.Commons
 import qs.Commons as Commons
 import "Alerts.js" as Alerts
 import "Follow.js" as Follow
+import "Battery.js" as Readings
 
 // The plugin's service (v0.5): one for the whole shell, however many bars,
 // so each event notifies once. It reads the battery like the widget does
@@ -72,7 +73,7 @@ Item {
     id: battery
     // Look more often only when a connection change must be timed.
     interval: root.settings.notifyConnection ? 10000 : 60000
-    onRefreshed: { root.decide(); root.follow() }
+    onRefreshed: { root.decide(); root.follow(); root.keepReading() }
   }
 
   function decide() {
@@ -88,6 +89,43 @@ Item {
     })
     persisted.state = JSON.stringify(result.state)
     for (var i = 0; i < result.events.length; i++) root.announce(result.events[i])
+  }
+
+  // Battery readings (v0.9.3) -------------------------------------------------
+  // The one keeper: recorded on news or every 10 min, 24 h kept, saved for
+  // the widgets' time left. Readings only; never the plugin folder.
+  readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || root.home + "/.local/state") + "/omarchy-mouse"
+  property var readings: []
+  property bool readingsLoaded: false
+
+  Process {
+    id: makeStateDir
+    command: ["mkdir", "-p", root.stateDir]
+    running: true
+    onExited: readingsFile.path = root.stateDir + "/battery.json"
+  }
+
+  FileView {
+    id: readingsFile
+    printErrors: false
+    atomicWrites: true
+    onLoaded: {
+      var parsed = null
+      try { parsed = JSON.parse(text()) } catch (e) { parsed = null }
+      root.readings = Readings.load(parsed && parsed.readings)
+      root.readingsLoaded = true
+    }
+    onLoadFailed: { root.readings = []; root.readingsLoaded = true }
+  }
+
+  function keepReading() {
+    if (!root.readingsLoaded) return
+    var next = Readings.record(root.readings, {
+      at: Date.now(), capacity: battery.capacity, status: battery.batteryStatus, present: battery.present
+    })
+    if (next === root.readings) return
+    root.readings = next
+    readingsFile.setText(JSON.stringify({ version: 1, readings: next }) + "\n")
   }
 
   // Theme mode (v0.8) --------------------------------------------------------

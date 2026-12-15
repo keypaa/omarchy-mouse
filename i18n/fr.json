@@ -64,5 +64,7 @@
   "time.minutes": "%1 min",
   "time.showTime": "Afficher le temps restant",
   "time.showPercent": "Afficher la batterie en %",
-  "time.none": "Temps restant : après 30 min débranchée"
+  "time.none": "Temps restant : dès que le % baisse (environ une heure débranchée)",
+  "time.days": "%1 j",
+  "time.noneCharging": "Temps avant la charge complète : après 15 min de charge"
 }

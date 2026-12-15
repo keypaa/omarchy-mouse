@@ -64,5 +64,7 @@
   "time.minutes": "%1min",
   "time.showTime": "Show time left",
   "time.showPercent": "Show battery %",
-  "time.none": "Time left: after 30 min unplugged"
+  "time.none": "Time left: once the % starts dropping (about an hour unplugged)",
+  "time.days": "%1d",
+  "time.noneCharging": "Time to full: after 15 min charging"
 }

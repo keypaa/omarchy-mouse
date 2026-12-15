@@ -1,29 +1,68 @@
 .pragma library
 
-// Battery time left (SPEC §4 v0.8). Pure: no QML, so tests/battery.test.js
-// runs it under Node. The widget keeps the readings, in memory only.
+// Battery time left (SPEC §4 v0.8, reworked in v0.9.3). Pure: no QML, so
+// tests/battery.test.js runs it under Node. The service keeps the readings
+// in a state file; the widgets read them.
 //
-//   sample { at, capacity, status, present }   at = ms since epoch
+//   reading { at, capacity, status, present }   at = ms since epoch
 
-var KEEP_MS = 6 * 3600 * 1000
+var KEEP_MS = 24 * 3600 * 1000
+var EVERY_MS = 10 * 60 * 1000       // a reading at least this often
 var SETTLE_MS = 15 * 60 * 1000      // % reads high just after a charge
-var MIN_SPAN_MS = 30 * 60 * 1000
-var MIN_POINTS = 3
-var MAX_MINUTES = 99 * 60
+var MAX_MINUTES = 14 * 24 * 60
 
-function mode(s) {
-  if (!s.present || s.capacity < 0) return "absent"
-  if (s.status === "Charging") return "charging"
-  if (s.status === "Discharging" || s.status === "Not charging") return "discharging"
-  return "other"   // Full, Unknown: nothing to estimate
+var NEED = {
+  discharging: { spanMs: 60 * 60 * 1000, points: 1 },
+  charging: { spanMs: 15 * 60 * 1000, points: 2 }
 }
 
-// A copy with `s` added and anything older than 6 h dropped.
-function add(samples, s) {
+function mode(s) {
+  if (!s || !s.present || s.capacity < 0) return "absent"
+  if (s.status === "Charging") return "charging"
+  if (s.status === "Discharging" || s.status === "Not charging") return "discharging"
+  if (s.status === "Full") return "full"
+  return "other"
+}
+
+function clean(s) {
+  return { at: Number(s.at), capacity: Number(s.capacity), status: String(s.status || ""), present: !!s.present }
+}
+
+// Readings from the state file: well-formed ones only, oldest first.
+function load(list) {
+  if (!Array.isArray(list)) return []
+  var out = []
+  for (var i = 0; i < list.length; i++) {
+    var s = list[i]
+    if (s && isFinite(s.at) && isFinite(s.capacity)) out.push(clean(s))
+  }
+  out.sort(function(a, b) { return a.at - b.at })
+  return out
+}
+
+// The readings with `s` added if it says something new (%, status, presence)
+// or the last one is 10 min old; older than 24 h dropped. Returns the same
+// array when nothing changes, so the caller knows not to save.
+function record(samples, s) {
+  var last = samples.length ? samples[samples.length - 1] : null
+  var news = !last || last.capacity !== s.capacity || last.status !== s.status
+    || last.present !== !!s.present || s.at - last.at >= EVERY_MS
+  if (!news) return samples
   var out = []
   for (var i = 0; i < samples.length; i++) if (s.at - samples[i].at <= KEEP_MS) out.push(samples[i])
-  out.push({ at: s.at, capacity: s.capacity, status: s.status, present: !!s.present })
+  out.push(clean(s))
   return out
+}
+
+// Least-squares slope of capacity over time, in points per minute.
+function slope(points) {
+  var n = points.length, t0 = points[0].at, sx = 0, sy = 0, sxx = 0, sxy = 0
+  for (var i = 0; i < n; i++) {
+    var x = (points[i].at - t0) / 60000, y = points[i].capacity
+    sx += x; sy += y; sxx += x * x; sxy += x * y
+  }
+  var d = n * sxx - sx * sx
+  return d === 0 ? 0 : (n * sxy - sx * sy) / d
 }
 
 // { kind: "left" | "full", minutes } or null.
@@ -32,27 +71,31 @@ function estimate(samples) {
   var last = samples[samples.length - 1]
   var m = mode(last)
   if (m !== "charging" && m !== "discharging") return null
-  // The current run: back to the last sample in another mode.
   var start = samples.length - 1
   while (start > 0 && mode(samples[start - 1]) === m) start--
-  var runStart = samples[start].at
   var from = start
-  if (m === "discharging") while (from < samples.length && samples[from].at - runStart < SETTLE_MS) from++
-  if (from >= samples.length) return null
-  var first = samples[from]
-  var span = last.at - first.at
-  var change = m === "discharging" ? first.capacity - last.capacity : last.capacity - first.capacity
-  if (span < MIN_SPAN_MS || change < MIN_POINTS) return null
-  var perMinute = change / (span / 60000)
+  // Settle only after a real unplug, not after a restart or a wake-up.
+  var before = start > 0 ? mode(samples[start - 1]) : ""
+  if (m === "discharging" && (before === "charging" || before === "full"))
+    while (from < samples.length && samples[from].at - samples[start].at < SETTLE_MS) from++
+  var run = samples.slice(from)
+  if (run.length < 2) return null
+  var span = last.at - run[0].at
+  var change = m === "discharging" ? run[0].capacity - last.capacity : last.capacity - run[0].capacity
+  if (span < NEED[m].spanMs || change < NEED[m].points) return null
+  var k = slope(run)
+  var perMinute = m === "discharging" ? -k : k
+  if (!(perMinute > 0)) return null
   var minutes = m === "discharging" ? last.capacity / perMinute : (100 - last.capacity) / perMinute
   if (!(minutes > 0) || minutes > MAX_MINUTES) return null
   return { kind: m === "discharging" ? "left" : "full", minutes: Math.round(minutes) }
 }
 
-// Rounded for reading: under 90 min in 5 min steps, else whole hours.
+// Rounded for reading: minutes in 5s under 90 min, hours under 48 h, days.
 function rounded(minutes) {
   if (minutes < 90) return { unit: "min", value: Math.max(5, Math.round(minutes / 5) * 5) }
-  return { unit: "h", value: Math.round(minutes / 60) }
+  if (minutes < 48 * 60) return { unit: "h", value: Math.round(minutes / 60) }
+  return { unit: "d", value: Math.round(minutes / 1440) }
 }
 
-if (typeof module !== "undefined") module.exports = { add: add, estimate: estimate, rounded: rounded, mode: mode }
+if (typeof module !== "undefined") module.exports = { load: load, record: record, estimate: estimate, rounded: rounded, mode: mode, slope: slope }

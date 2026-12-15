@@ -230,7 +230,7 @@ Column {
 
       PanelToolTip {
         visible: batteryMouse.containsMouse
-        text: root.timeText === "" ? strings.t("time.none")
+        text: root.timeText === "" ? strings.t(root.charging ? "time.noneCharging" : "time.none")
           : strings.t(root.timeShown ? "time.showPercent" : "time.showTime")
       }
     }
