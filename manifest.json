@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "keypaa.mouse",
   "name": "Mouse",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "author": "keypaa",
   "license": "MIT",
   "description": "A Logitech wireless mouse (G Pro Wireless first) in the bar: battery, and what the mouse says about itself over HID++.",

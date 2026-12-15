@@ -79,6 +79,7 @@ BarWidget {
     }
     if (root.infoFetched && !root.infoForce) {
       root.infoState = "ok"
+      root.readDpi()   // details stay cached; DPI moves with the mouse's button
       return
     }
     infoProcess.running = true
@@ -129,6 +130,43 @@ BarWidget {
     // A newer value asked for while this one was being written goes next.
     if (dpiProcess.sentValue !== wanted) dpiDebounce.restart()
     else root.pendingDpi = 0
+  }
+
+  // v0.5.1: the DPI button under the mouse changes the DPI without telling
+  // us, so re-read it when the popup opens and every 2 s while it's open.
+  // Never over a choice still waiting to be written.
+  function readDpi() {
+    if (!root.live || !root.popupOpen || root.infoState !== "ok") return
+    if (statusProcess.running || infoProcess.running || setupProcess.running) return
+    if (dpiProcess.running || dpiDebounce.running || root.pendingDpi > 0 || dpiReadProcess.running) return
+    dpiReadProcess.running = true
+  }
+
+  function applyDpiRead(output) {
+    var data = parseJson(output)
+    if (!data || data.error !== undefined || data.current === undefined) return
+    if (dpiProcess.running || dpiDebounce.running || root.pendingDpi > 0) return
+    if (!root.info || !root.info.dpi) return
+    var next = JSON.parse(JSON.stringify(root.info))
+    next.dpi = data
+    root.info = next
+  }
+
+  Process {
+    id: dpiReadProcess
+    running: false
+    command: ["python3", "-I", "-B", root.mouseBin, "dpi", "--json"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: root.applyDpiRead(text)
+    }
+  }
+
+  Timer {
+    interval: 2000
+    repeat: true
+    running: root.live && root.popupOpen && root.infoState === "ok"
+    onTriggered: root.readDpi()
   }
 
   Timer {

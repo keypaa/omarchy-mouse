@@ -784,3 +784,31 @@ service once its plugin isn't enabled (`_syncServices`). 2 is by design
   hidraw3 is offline. Discovery now sorts online nodes first and knows
   `C088` as the wired G Pro; `mouse info --node /dev/hidraw7` read it fully
   (same firmware, model id 4079C0880000, same DPI and profile).
+
+### v0.5.1: DPI follows the mouse's button
+
+The popup kept the DPI it read when first opened, so presses of the DPI
+button under the mouse didn't show. Approved by the user (2026-12-15) as
+option A: re-read, no listening process.
+
+**Scope**
+1. When the popup opens on the details, read `mouse dpi --json` again,
+   even if the details are cached; firmware and features stay cached.
+2. While it stays open, read it every 2 s. Never while another `mouse`
+   process runs, or while a DPI the user chose is waiting to be written
+   (no read may overwrite a pending choice).
+3. Reads only: nothing new is sent to the mouse but getters it already
+   answers.
+
+**Out of scope**: DPI in the bar; listening to the mouse's own
+notifications (option B).
+
+**Acceptance criteria**
+1. With the popup open, a press of the DPI button moves the marked level
+   and the number within about 2 s (checked by the user).
+2. Pressing it with the popup closed, then opening: the new value shows at
+   once (after one read).
+3. Stepping with − / + isn't undone by a read in between.
+4. All earlier tests and checks pass.
+
+**Result (2026-12-15)**: criteria 1–3 checked by the user; tests pass.

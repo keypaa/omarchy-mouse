@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.5.1 — 2026-12-15
+
+- The popup's DPI follows the DPI button under the mouse: it's read again
+  when the popup opens and every 2 s while it's open (never over a level
+  you're choosing). Reads only.
+
 ## v0.5.0 — 2026-12-15
 
 - Battery alerts: once per discharge at your threshold (`lowThreshold`,
