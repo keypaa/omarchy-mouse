@@ -979,3 +979,36 @@ metrics) and the logo drawn 2 px smaller. **Not checked on the real
 mouse**: the time-left estimate (needs ~45 min unplugged); the user chose to
 ship without it. It is covered by Node tests and only reads the battery.
 Tests, state renders, lifecycle and validate pass.
+
+### v0.8.1: time left on a click
+
+v0.8 appended "· 14 h left" to the popup's battery and added a tooltip line.
+The user wants it shorter and on demand.
+
+**Scope**
+1. The popup's battery (glyph + "62%") becomes clickable: a click swaps the
+   % for the time left, a second click swaps back. The glyph stays, so the
+   charging glyph says the time is to full.
+2. Short form, no sentence: "14h", "2h", "50min" (hours from 90 min up,
+   rounded; under that, minutes in 5s). French: "14 h", "50 min".
+3. Hover tooltip on it: "Show time left" / "Show battery %". When there is
+   no estimate yet, the click does nothing and the tooltip says "Time left:
+   after 30 min unplugged".
+4. Which one shows is remembered while the shell runs (not saved), so the
+   popup opens the way you left it; it falls back to % when the estimate
+   goes away (plugged in and full, mouse away).
+5. Removed: the "· 14 h left" after the %, and the bar tooltip's
+   "Estimate:" line. The estimate itself (Battery.js) is unchanged.
+
+**Out of scope**: the bar strip itself (still % or icon only).
+
+**Acceptance criteria**
+1. Renders without QML warnings: %, time, charging time, no estimate.
+2. On the real popup (user): click toggles, tooltip shows, it stays as
+   left on reopening.
+3. All earlier tests and checks pass.
+
+**Result (2026-12-15)**: built as specified; renders (%, time, charging
+time, no estimate), tests, lifecycle and validate pass. **Not checked on the
+real popup**: the click with a live estimate (needs ~45 min unplugged); the
+user chose to ship first.

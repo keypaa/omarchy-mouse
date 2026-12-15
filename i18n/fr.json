@@ -60,9 +60,9 @@
   "led.picker.bad": "Tapez une couleur comme #c050ff ou #f80",
   "led.theme": "Thème",
   "led.tip.theme": "Thème : l'accent de votre thème, qui suit ses changements",
-  "time.left": "encore %1",
-  "time.full": "pleine dans %1",
   "time.hours": "%1 h",
   "time.minutes": "%1 min",
-  "tooltip.time": "Estimation : %1"
+  "time.showTime": "Afficher le temps restant",
+  "time.showPercent": "Afficher la batterie en %",
+  "time.none": "Temps restant : après 30 min débranchée"
 }

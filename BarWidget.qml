@@ -269,12 +269,14 @@ BarWidget {
   // v0.8: battery time left, from readings kept in memory (6 h at most).
   property var batterySamples: []
   readonly property var estimate: Estimate.estimate(root.batterySamples)
+  // v0.8.1: short, no sentence; the battery glyph says charging or not.
   readonly property string timeText: {
     if (!root.estimate) return ""
     var r = Estimate.rounded(root.estimate.minutes)
-    var amount = strings.t(r.unit === "h" ? "time.hours" : "time.minutes").arg(Commons.I18n.formatNumber(r.value))
-    return strings.t(root.estimate.kind === "full" ? "time.full" : "time.left").arg(amount)
+    return strings.t(r.unit === "h" ? "time.hours" : "time.minutes").arg(Commons.I18n.formatNumber(r.value))
   }
+  // Which the popup shows, % or time; kept while the shell runs.
+  property bool showTime: false
 
   Connections {
     target: battery
@@ -459,7 +461,7 @@ BarWidget {
           .arg(Commons.I18n.formatNumber(root.capacity))
           .arg(root.statusText())
           .arg(Commons.I18n.formatNumber(root.voltage, 2))
-        + (root.timeText !== "" ? "\n" + strings.t("tooltip.time").arg(root.timeText) : "")
+
     onPressed: function(mouseButton) {
       battery.refresh(true)
       if (mouseButton === Qt.RightButton) {
@@ -510,6 +512,8 @@ BarWidget {
       themeMode: root.themeMode
       onThemeRequested: root.chooseTheme()
       timeText: root.timeText
+      showTime: root.showTime
+      onTimeToggled: root.showTime = !root.showTime
       ledNow: root.ledNow
       ledColour: root.ledColour
       onLedRequested: function(effect, colour) { root.requestLed(effect, colour) }

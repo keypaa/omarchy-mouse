@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.8.1 — 2026-12-15
+
+- Time left on a click: clicking the popup's battery swaps the % for a
+  short time left ("14h", "40min") and back. The "· 14 h left" text and the
+  bar tooltip's estimate line are gone.
+
 ## v0.8.0 — 2026-12-15
 
 - Theme lighting: a Theme button with Omarchy's logo sets the logo to the

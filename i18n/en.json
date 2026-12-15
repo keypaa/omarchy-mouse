@@ -60,9 +60,9 @@
   "led.picker.bad": "Type a colour like #c050ff or #f80",
   "led.theme": "Theme",
   "led.tip.theme": "Theme: your theme's accent, following theme changes",
-  "time.left": "%1 left",
-  "time.full": "full in %1",
-  "time.hours": "%1 h",
-  "time.minutes": "%1 min",
-  "tooltip.time": "Estimate: %1"
+  "time.hours": "%1h",
+  "time.minutes": "%1min",
+  "time.showTime": "Show time left",
+  "time.showPercent": "Show battery %",
+  "time.none": "Time left: after 30 min unplugged"
 }

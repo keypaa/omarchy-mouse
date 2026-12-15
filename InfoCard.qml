@@ -38,8 +38,12 @@ Column {
   // v0.8: Theme mode (the widget saves it; the service follows the theme).
   property bool themeMode: false
   signal themeRequested()
-  // v0.8: "14 h left", "full in 40 min", or "".
+  // v0.8.1: "14h", "50min", or "" (no estimate). A click on the battery
+  // swaps the % for it; the widget remembers which.
   property string timeText: ""
+  property bool showTime: false
+  signal timeToggled()
+  readonly property bool timeShown: root.showTime && root.timeText !== ""
 
   // Lighting (v0.4). ledNow is what this session set ({effect, colour}),
   // since the mouse doesn't report its live effect.
@@ -213,8 +217,22 @@ Column {
       anchors.verticalCenter: titleName.verticalCenter
       wrapMode: Text.NoWrap
       opacity: 0.8
-      text: root.batteryGlyph + " " + strings.t("card.percent").arg(Commons.I18n.formatNumber(root.batteryPercent))
-        + (root.timeText !== "" ? " · " + root.timeText : "")
+      text: root.batteryGlyph + " " + (root.timeShown ? root.timeText
+        : strings.t("card.percent").arg(Commons.I18n.formatNumber(root.batteryPercent)))
+
+      MouseArea {
+        id: batteryMouse
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: root.timeText !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
+        onClicked: if (root.timeText !== "") root.timeToggled()
+      }
+
+      PanelToolTip {
+        visible: batteryMouse.containsMouse
+        text: root.timeText === "" ? strings.t("time.none")
+          : strings.t(root.timeShown ? "time.showPercent" : "time.showTime")
+      }
     }
   }
 
