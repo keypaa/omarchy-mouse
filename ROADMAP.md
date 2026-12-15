@@ -41,9 +41,7 @@ Shipped: a picker with hex field and eyedropper; one remembered colour.
 Shipped. The time-left estimate is still to be checked on the real mouse.
 
 ### v0.9: public release
-Cleanup for others to install: licence, README screenshots and install from
-`omarchy plugin add`, fixtures and docs checked for anything personal, repo
-made public (the user flips the switch).
+Shipped: README for newcomers, history checked, repo public.
 
 ### v1.0: other mice
 - Capabilities fully driven by the feature table; `devices/` for quirks.

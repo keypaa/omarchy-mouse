@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.9.0 — 2026-12-15
+
+- Public. The README is written for newcomers: what it does, what it writes
+  to your mouse, what setup changes on your system, other mice, with
+  current screenshots of the bar and popup.
+- The README no longer claims the plugin only reads from the mouse.
+
 ## v0.8.1 — 2026-12-15
 
 - Time left on a click: clicking the popup's battery swaps the % for a

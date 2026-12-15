@@ -1013,7 +1013,7 @@ time, no estimate), tests, lifecycle and validate pass. **Not checked on the
 real popup**: the click with a live estimate (needs ~45 min unplugged); the
 user chose to ship first.
 
-### v0.9.0: public release (proposed)
+### v0.9.0: public release
 
 The repo is private. Checked before writing this (2026-12-15):
 - **Clean already**: MIT `LICENSE`; install, update, uninstall in README;
@@ -1067,3 +1067,11 @@ The repo is private. Checked before writing this (2026-12-15):
 2. The repo is public, with description and topics; the fresh install
    from GitHub passes.
 3. All earlier tests and checks pass.
+
+**Result (2026-12-15)**: the user kept the author email and asked Claude to
+flip the repo public (done with `gh repo edit`). README read and approved by
+the user; the bar screenshot is a slice of the real bar, taken with
+showPercent briefly on (set back to false). Fresh install from the public
+GitHub URL in a throwaway HOME, with no git credentials: add, validate,
+setup, folder clean, uninstall + remove all pass. Description and topics
+set.
