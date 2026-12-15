@@ -3,6 +3,7 @@ import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "Colour.js" as Colour
 
 // The mouse's battery, read from the files the kernel's logitech-hidpp
 // driver keeps in /sys/class/power_supply/hidpp_battery_N/ (v0.0), and a
@@ -213,6 +214,47 @@ BarWidget {
     else root.ledError = data && data.message ? String(data.message).slice(0, 200) : "no answer from bin/mouse led"
   }
 
+  // Your own colour (v0.7). Remembered as customColour on the bar entry;
+  // savedColour covers the moment between saving and shell.json reloading.
+  property string savedColour: ""
+  readonly property string customColour: root.savedColour !== "" ? root.savedColour
+    : Colour.stored(root.setting("customColour", ""))
+
+  function saveColour(hex) {
+    var c = Colour.stored(hex)
+    if (c === "" || !root.live) return
+    root.savedColour = c
+    saveColourProcess.command = ["omarchy", "bar", "set", "keypaa.mouse", "customColour", c]
+    if (!saveColourProcess.running) saveColourProcess.running = true
+  }
+
+  Process {
+    id: saveColourProcess
+    running: false
+  }
+
+  // hyprpicker's overlay takes the pointer, so the popup closes; it opens
+  // again with the picked colour in the picker. Cancelling just ends.
+  function runEyedropper() {
+    if (!root.live || eyedropperProcess.running) return
+    eyedropperProcess.running = true
+  }
+
+  Process {
+    id: eyedropperProcess
+    running: false
+    command: ["hyprpicker", "-f", "hex", "-l", "-q"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        var c = Colour.fromPicker(text)
+        if (c === "") return
+        card.takePicked(c)
+        root.popupOpen = true
+      }
+    }
+  }
+
   Process {
     id: ledProcess
     running: false
@@ -407,6 +449,10 @@ BarWidget {
       onDpiRequested: function(value) { root.requestDpi(value) }
       ledBusy: ledProcess.running
       ledError: root.ledError
+      customColour: root.customColour
+      eyedropperBusy: eyedropperProcess.running
+      onCustomColourSaved: function(colour) { root.saveColour(colour) }
+      onEyedropperRequested: root.runEyedropper()
       ledNow: root.ledNow
       ledColour: root.ledColour
       onLedRequested: function(effect, colour) { root.requestLed(effect, colour) }

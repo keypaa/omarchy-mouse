@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.7.0 — 2026-12-15
+
+- Your own colour: a **+** after the swatches opens a picker (hue strip,
+  white-to-hue strip, hex field, eyedropper via hyprpicker, Set). Set sends
+  it like a swatch (Colour, or Breathe while breathing) and remembers it as
+  a seventh swatch, saved as `customColour` on the bar entry.
+- Dragging and typing only change the preview; the mouse gets one write.
+
 ## v0.6.0 — 2026-12-15
 
 - A lighter popup: battery in the title line, DPI levels across the row

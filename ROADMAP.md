@@ -34,6 +34,9 @@ a Default button (effects are sent by position).
 ### v0.6: a lighter popup
 Shipped: essentials only, icons and tooltips; details moved to `mouse info`.
 
+### v0.7: your own colour
+Shipped: a picker with hex field and eyedropper; one remembered colour.
+
 ### v1.0: other mice
 - Capabilities fully driven by the feature table; `devices/` for quirks.
 

@@ -859,3 +859,57 @@ is sent.
 **Result (2026-12-15)**: approved and built; the user checked the popup and
 asked for shorter tooltips (− / +, Default) and none on the DPI levels,
 which shipped. Tests, state renders, lifecycle and validate pass.
+
+### v0.7.0: your own colour
+
+The six swatches (theme accent + five fixed) are the only colours the popup
+can set; `mouse led set fixed #rrggbb` takes any. Mockups: board "Mouse
+popup mockups", row "v0.7: your own colour".
+
+**Scope**
+1. Swatch row: after the six, a circle showing **your colour** (the last
+   own colour set; hidden until there is one), then a **+** circle. Both
+   have tooltips ("Your colour (#c050ff)", "Pick your own colour").
+2. **+** opens a picker under the swatches; clicking + again, or Set,
+   closes it. The picker has:
+   - a hue strip and a strip from white to that hue (click or drag);
+   - a preview square and a hex field (`#rrggbb` or `#rgb`, typed or
+     pasted; anything else is refused in red, nothing sent);
+   - an eyedropper button that runs `hyprpicker -f hex` to pick any colour
+     on screen and fills the field;
+   - **Set**, which sends the colour exactly as a swatch does: Colour, or
+     Breathe if breathing is the current effect.
+   Dragging and typing change only the preview: the mouse gets one write,
+   on Set or on clicking the "your colour" circle.
+3. Your colour is remembered across restarts as `customColour` on the bar
+   entry in shell.json, saved with `omarchy bar set keypaa.mouse
+   customColour "#rrggbb"` when Set is pressed (the same setting store as
+   showPercent; nothing in the plugin folder). It's validated as
+   `^#[0-9a-f]{6}$` when read back; anything else is ignored.
+4. Writes to the mouse: unchanged. Same setZoneEffect on the logo zone,
+   built by `mouse led set`, which already validates the colour; Default
+   still puts back the profile's effect.
+5. English and French strings; README, SKILL.md (the new setting).
+
+**Out of scope**: more than one saved colour, brightness, colours for
+Cycle.
+
+**Acceptance criteria**
+1. Renders without QML warnings: no own colour yet, own colour set, picker
+   open, bad hex.
+2. Tests: hex parsing/validation (QML helper run under Node like Alerts.js),
+   hyprpicker output parsing (trimmed, validated, error and cancel ignored).
+3. On the real mouse (checked by the user): drag + Set lights the logo in
+   that colour; the hex field works; the eyedropper picks a colour off the
+   screen; your colour comes back after `omarchy restart shell` and one
+   click on it sets it; breathe keeps breathing with the new colour.
+4. All earlier tests and checks pass.
+
+**Risk**: the popup closes when you click outside it, and hyprpicker's
+overlay may count as outside. If it does, the picked colour still fills the
+picker the next time the popup opens (checked during the build).
+
+**Result (2026-12-15)**: built as specified; the eyedropper closes the popup
+as expected and it reopens with the picked colour. The user checked all five
+steps on the real mouse. Tests (Colour.js under Node), state renders,
+lifecycle and validate pass.

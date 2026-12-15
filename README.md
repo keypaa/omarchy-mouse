@@ -13,6 +13,8 @@ The popup keeps to what you change day to day. The rest is a command away:
 
 DPI changes are live: they last until the mouse powers off, and the
 mouse's own DPI button still switches between the levels saved on it.
+The **+** after the colours opens a picker for your own colour (strips, a hex
+field, or an eyedropper for any colour on screen); the popup remembers it.
 Lighting changes stay through power-off on the G Pro; **Default** in the
 popup (or `mouse led set default`) always puts back the effect saved in the
 mouse's profile. Nothing is written to the mouse's profile itself.

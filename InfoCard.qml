@@ -2,6 +2,7 @@ import QtQuick
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "Colour.js" as Colour
 
 // The popup's content (SPEC §4 v0.1, scope 6), apart from the PopupCard so
 // tests/look-card.sh can render each state on its own.
@@ -31,6 +32,9 @@ Column {
   signal setupRequested()
   signal dpiRequested(int value)
   signal ledRequested(string effect, string colour)
+  // v0.7: your own colour. The widget saves it, and runs the eyedropper.
+  signal customColourSaved(string colour)
+  signal eyedropperRequested()
 
   // Lighting (v0.4). ledNow is what this session set ({effect, colour}),
   // since the mouse doesn't report its live effect.
@@ -76,6 +80,49 @@ Column {
     for (var i = 0; i < root.ledZone.effects.length; i++) if (root.ledZone.effects[i].name === name) return true
     return false
   }
+  // Your own colour (v0.7). customColour is the remembered one ("" = none);
+  // the picker's draft changes nothing on the mouse until Set.
+  property string customColour: ""
+  property bool eyedropperBusy: false
+  property bool pickerOpen: false
+  property real draftHue: 0
+  property real draftSat: 1
+  property string draftText: ""
+  readonly property string draftHex: Colour.parseHex(root.draftText)
+  readonly property bool draftBad: root.draftText.trim() !== "" && root.draftHex === ""
+
+  function setDraft(hex, fromField) {
+    var c = Colour.parseHex(hex)
+    if (c === "") return
+    var hs = Colour.toHueSat(c)
+    root.draftHue = hs.hue
+    root.draftSat = hs.sat
+    if (!fromField) root.draftText = c
+  }
+  function dragDraft(hue, sat) {
+    root.draftHue = Math.max(0, Math.min(1, hue))
+    root.draftSat = Math.max(0, Math.min(1, sat))
+    root.draftText = Colour.fromHueSat(root.draftHue, root.draftSat)
+  }
+  function togglePicker() {
+    if (!root.pickerOpen) root.setDraft(root.customColour !== "" ? root.customColour : root.colourShown, false)
+    root.pickerOpen = !root.pickerOpen
+  }
+  // The eyedropper's colour arrives here (the popup may have closed and
+  // reopened meanwhile).
+  function takePicked(hex) {
+    var c = Colour.parseHex(hex)
+    if (c === "") return
+    root.setDraft(c, false)
+    root.pickerOpen = true
+  }
+  function setOwn() {
+    if (root.draftHex === "" || root.ledBusy) return
+    root.pickColour(root.draftHex)
+    root.customColourSaved(root.draftHex)
+    root.pickerOpen = false
+  }
+
   function pickColour(c) {
     root.ledColour = c
     var breathing = root.ledNow && !root.ledNow["default"] && root.ledNow.effect === "breathe"
@@ -303,38 +350,210 @@ Column {
     }
   }
 
+  component Dot: Rectangle {
+    id: dot
+    property string tip: ""
+    property bool chosen: false
+    signal picked()
+    width: Style.space(20)
+    height: width
+    radius: width / 2
+    opacity: root.ledBusy ? 0.5 : 1
+    border.width: dot.chosen ? Style.space(3) : 1
+    border.color: dot.chosen ? root.foreground : Qt.darker(root.foreground, 2.2)
+
+    MouseArea {
+      id: dotMouse
+      anchors.fill: parent
+      enabled: !root.ledBusy
+      hoverEnabled: true
+      cursorShape: Qt.PointingHandCursor
+      onClicked: dot.picked()
+    }
+
+    PanelToolTip {
+      visible: dotMouse.containsMouse && dot.tip !== ""
+      text: dot.tip
+    }
+  }
+
   Row {
     visible: root.infoState === "ok" && root.ledZone !== null && root.hasEffect("fixed")
     spacing: Style.space(8)
 
     Repeater {
       model: root.swatches
-      delegate: Rectangle {
+      delegate: Dot {
         required property var modelData
         required property int index
-        width: Style.space(20)
-        height: width
-        radius: width / 2
         color: modelData
-        opacity: root.ledBusy ? 0.5 : 1
-        border.width: modelData === root.colourShown ? Style.space(3) : 1
-        border.color: modelData === root.colourShown ? root.foreground : Qt.darker(root.foreground, 2.2)
-
-        MouseArea {
-          id: swatchMouse
-          anchors.fill: parent
-          enabled: !root.ledBusy
-          hoverEnabled: true
-          cursorShape: Qt.PointingHandCursor
-          onClicked: root.pickColour(parent.modelData)
-        }
-
-        PanelToolTip {
-          visible: swatchMouse.containsMouse
-          text: strings.t(root.swatchKeys[parent.index])
-        }
+        chosen: modelData === root.colourShown
+        tip: strings.t(root.swatchKeys[index])
+        onPicked: root.pickColour(modelData)
       }
     }
+
+    Dot {
+      visible: root.customColour !== ""
+      color: root.customColour !== "" ? root.customColour : "transparent"
+      chosen: root.customColour === root.colourShown
+      tip: strings.t("led.colour.own").arg(root.customColour)
+      onPicked: root.pickColour(root.customColour)
+    }
+
+    Dot {
+      color: root.pickerOpen ? Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.15) : "transparent"
+      chosen: root.pickerOpen
+      border.color: root.foreground
+      tip: strings.t("led.colour.pick")
+      onPicked: root.togglePicker()
+
+      Text {
+        anchors.centerIn: parent
+        textFormat: Text.PlainText
+        text: "\u{F0415}"  // md-plus
+        color: root.foreground
+        font.family: Style.font.family
+        font.pixelSize: Style.font.bodySmall
+      }
+    }
+  }
+
+  // The picker (v0.7) -------------------------------------------------------
+  component Strip: Item {
+    id: strip
+    property real at: 0
+    property color markerColour: "white"
+    default property alias fill: track.data
+    signal moved(real at)
+    width: root.width
+    height: Style.space(14)
+
+    Rectangle {
+      id: track
+      anchors.fill: parent
+      radius: Style.space(3)
+    }
+
+    Rectangle {
+      x: strip.width * strip.at - width / 2
+      y: -Style.space(2)
+      width: Style.space(6)
+      height: strip.height + Style.space(4)
+      radius: 2
+      color: "transparent"
+      border.width: 2
+      border.color: strip.markerColour
+    }
+
+    MouseArea {
+      anchors.fill: parent
+      anchors.margins: -Style.space(3)
+      cursorShape: Qt.PointingHandCursor
+      onPressed: function(mouse) { strip.moved(Math.max(0, Math.min(1, (mouse.x - Style.space(3)) / strip.width))) }
+      onPositionChanged: function(mouse) { if (pressed) strip.moved(Math.max(0, Math.min(1, (mouse.x - Style.space(3)) / strip.width))) }
+    }
+  }
+
+  Rectangle {
+    visible: root.infoState === "ok" && root.pickerOpen
+    width: root.width
+    height: 1
+    color: root.foreground
+    opacity: 0.15
+  }
+
+  Strip {
+    visible: root.infoState === "ok" && root.pickerOpen
+    at: root.draftHue
+    onMoved: function(at) { root.dragDraft(at, root.draftSat) }
+    Rectangle {
+      anchors.fill: parent
+      radius: Style.space(3)
+      gradient: Gradient {
+        orientation: Gradient.Horizontal
+        GradientStop { position: 0.0; color: "#ff0000" }
+        GradientStop { position: 0.1667; color: "#ffff00" }
+        GradientStop { position: 0.3333; color: "#00ff00" }
+        GradientStop { position: 0.5; color: "#00ffff" }
+        GradientStop { position: 0.6667; color: "#0000ff" }
+        GradientStop { position: 0.8333; color: "#ff00ff" }
+        GradientStop { position: 1.0; color: "#ff0000" }
+      }
+    }
+  }
+
+  Strip {
+    visible: root.infoState === "ok" && root.pickerOpen
+    at: root.draftSat
+    markerColour: "#202020"
+    onMoved: function(at) { root.dragDraft(root.draftHue, at) }
+    Rectangle {
+      anchors.fill: parent
+      radius: Style.space(3)
+      gradient: Gradient {
+        orientation: Gradient.Horizontal
+        GradientStop { position: 0.0; color: "#ffffff" }
+        GradientStop { position: 1.0; color: Colour.fromHueSat(root.draftHue, 1) }
+      }
+    }
+  }
+
+  Row {
+    visible: root.infoState === "ok" && root.pickerOpen
+    spacing: Style.space(6)
+
+    Rectangle {
+      width: Style.space(28)
+      height: hexField.height
+      radius: Style.space(3)
+      anchors.verticalCenter: parent.verticalCenter
+      color: root.draftHex !== "" ? root.draftHex : "transparent"
+      border.width: 1
+      border.color: Qt.darker(root.foreground, 2.2)
+    }
+
+    TextField {
+      id: hexField
+      width: Style.space(96)
+      foreground: root.draftBad ? Commons.Color.urgent : root.foreground
+      maximumLength: 16
+      // Follows the strips and the eyedropper without fighting the typing.
+      Component.onCompleted: text = root.draftText
+      Connections {
+        target: root
+        function onDraftTextChanged() { if (hexField.text !== root.draftText) hexField.text = root.draftText }
+      }
+      placeholderText: "#rrggbb"
+      onTextEdited: { root.draftText = text; root.setDraft(text, true) }
+      onAccepted: root.setOwn()
+    }
+
+    Button {
+      iconText: "\u{F020A}"  // md-eyedropper
+      bordered: true
+      enabled: !root.eyedropperBusy
+      foreground: root.foreground
+      anchors.verticalCenter: parent.verticalCenter
+      tooltipText: strings.t("led.picker.eyedropper")
+      onClicked: root.eyedropperRequested()
+    }
+
+    Button {
+      text: strings.t("led.picker.set")
+      bordered: true
+      enabled: root.draftHex !== "" && !root.ledBusy
+      foreground: root.foreground
+      fontSize: Style.font.bodySmall
+      anchors.verticalCenter: parent.verticalCenter
+      tooltipText: root.draftHex !== "" ? strings.t("led.picker.setTip").arg(root.draftHex) : ""
+      onClicked: root.setOwn()
+    }
+  }
+
+  Dim {
+    visible: root.infoState === "ok" && root.pickerOpen && root.draftBad
+    text: strings.t("led.picker.bad")
   }
 
   Line {

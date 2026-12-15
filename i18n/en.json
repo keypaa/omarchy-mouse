@@ -52,5 +52,11 @@
   "led.colour.orange": "Orange",
   "led.colour.green": "Green",
   "led.colour.blue": "Blue",
-  "led.colour.white": "White"
+  "led.colour.white": "White",
+  "led.colour.own": "Your colour (%1)",
+  "led.colour.pick": "Pick your own colour",
+  "led.picker.eyedropper": "Pick a colour on screen",
+  "led.picker.set": "Set",
+  "led.picker.setTip": "Set %1 on the logo",
+  "led.picker.bad": "Type a colour like #c050ff or #f80"
 }

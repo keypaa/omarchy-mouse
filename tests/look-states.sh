@@ -43,6 +43,9 @@ card setup-cli infoState=setup "$name" "$battery" 'setupStatus={"cli":"missing",
 card settingup infoState=settingup "$name" "$battery" 'setupStatus={"cli":"ready","rule":"missing","access":"missing","ready":false}'
 card setup-failed infoState=setup "$name" "$battery" 'setupStatus={"cli":"ready","rule":"outdated","access":"missing","ready":false}' "setupError=fail  bin/mouse-root install exited 1"
 card asleep    infoState=asleep fallbackName="G Pro Wireless Gaming Mouse" "batteryText=Mouse not connected"
+card own-colour infoState=ok "info=$info" "$battery" batteryPercent=56 customColour=#c050ff ledColour=#c050ff
+card picker    infoState=ok "info=$info" "$battery" batteryPercent=56 customColour=#c050ff pickerOpen=true draftText=#c050ff draftHue=0.78 draftSat=0.69
+card picker-bad infoState=ok "info=$info" "$battery" batteryPercent=56 pickerOpen=true draftText=#c05z
 card dpi-busy  infoState=ok "info=$info" "$battery" batteryPercent=56 pendingDpi=1250 dpiBusy=true
 card dpi-error infoState=ok "info=$info" "$battery" "dpiError=sent 800 but the mouse reports 1600"
 card led-busy  infoState=ok "info=$info" "$battery" ledBusy=true 'ledNow={"effect":"fixed","colour":"#00ff00"}' ledColour=#00ff00
