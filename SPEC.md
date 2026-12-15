@@ -1076,7 +1076,7 @@ GitHub URL in a throwaway HOME, with no git credentials: add, validate,
 setup, folder clean, uninstall + remove all pass. Description and topics
 set.
 
-### v0.9.1: tests on GitHub (proposed)
+### v0.9.1: tests on GitHub
 
 The repo is public, so changes can come from others. Checked before writing
 (2026-12-15): all 80 unit tests pass with a bare environment (`env -i`), and
@@ -1109,3 +1109,11 @@ Omarchy and a Wayland shell), release automation, Dependabot.
 2. A deliberately broken test on a throwaway branch makes it fail, then the
    branch is deleted (not merged).
 3. All earlier tests and checks pass locally.
+
+**Result (2026-12-15)**: the first run on master passed (80 tests, none
+skipped). Added beyond the spec: a `workflow_dispatch` trigger, so the red
+check could run on a throwaway branch without opening a pull request in the
+public repo. On that branch a wrong expected value in colour.test.js failed
+the run with the test named; the branch was deleted, not merged. (A first
+attempt failed on a syntax error from a stray comment instead; redone so
+the failure was a real assertion.)

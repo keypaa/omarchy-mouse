@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.9.1 — 2026-12-15
+
+- GitHub runs the unit tests (Python 3.13, Node 22) on every push to master
+  and every pull request, and on demand; README badge. Read-only
+  permissions, no secrets, actions pinned to commit SHAs.
+- The Node-run suites fail instead of skipping when `MOUSE_REQUIRE_NODE=1`.
+
 ## v0.9.0 — 2026-12-15
 
 - Public. The README is written for newcomers: what it does, what it writes
