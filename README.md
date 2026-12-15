@@ -7,9 +7,11 @@ says about itself over HID++. Built for the G Pro Wireless first; other HID++ mi
 
 <img src="docs/popup.png" width="340" alt="The popup: name, battery, firmware, DPI and features of a G Pro Wireless">
 
-DPI and lighting changes are live: they last until the mouse powers off,
-and the mouse's own DPI button still switches between the levels saved on
-it. Nothing is ever written to the mouse's memory.
+DPI changes are live: they last until the mouse powers off, and the
+mouse's own DPI button still switches between the levels saved on it.
+Lighting changes stay through power-off on the G Pro; **Default** in the
+popup (or `mouse led set default`) always puts back the effect saved in the
+mouse's profile. Nothing is written to the mouse's profile itself.
 
 ## Install
 
@@ -36,6 +38,19 @@ the bar:
 git clone https://github.com/keypaa/omarchy-mouse ~/Work/mouse
 ~/Work/mouse/install.sh
 ```
+
+## Settings
+
+```bash
+omarchy bar set keypaa.mouse showPercent false        # icon only; % on hover
+omarchy bar set keypaa.mouse lowThreshold 20          # low-battery level (default 15)
+omarchy bar set keypaa.mouse notifyLow false          # no low-battery alerts
+omarchy bar set keypaa.mouse notifyConnection true    # toast when the mouse connects
+```
+
+Low-battery alerts come once per discharge, at your threshold and at 5%,
+from a background service (one for the whole shell, however many bars).
+Charging re-arms them. See one with `mouse notify-test low`.
 
 ## What the udev rule grants
 
@@ -69,7 +84,8 @@ omarchy plugin remove keypaa.mouse
 ```
 mouse list | info | status | setup | uninstall   [--json]
 mouse dpi [set <value>]                          [--json]
-mouse led [set off|fixed [#rrggbb]]
+mouse led [set off|fixed|breathe|cycle|default [#rrggbb] [--period ms]]
+mouse notify-test low|critical|connected|disconnected
 ```
 
 See [SKILL.md](SKILL.md) for exit codes and notes for coding agents, and

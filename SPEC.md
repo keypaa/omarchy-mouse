@@ -634,3 +634,153 @@ them to "Later". Criteria 4 and the breathe/cycle parts of 6 are dropped.
 7. Popup: the Lighting section renders in normal, busy and error states;
    the theme-accent swatch turns the logo that colour on the real mouse.
 8. All earlier tests, renders and `tests/lifecycle.sh` still pass.
+
+### v0.5: notifications
+
+Tell the user when the mouse's battery runs low, and (optionally) when it
+connects or disconnects, through Omarchy's own notifications. Reads only:
+no HID++ at all, so the write rule isn't involved.
+
+**Facts this rests on** (2026-12-15)
+
+| what | where | fact |
+|---|---|---|
+| background plugins | `shell.qml` `ensureService` | a plugin may also declare kind `service` with `entryPoints.service`; the shell creates **one** instance for the whole shell (not one per bar or screen) while the plugin is enabled |
+| notifications | `omarchy-notification-send` | `-g <glyph> -u low\|normal\|critical -t <ms> -r <id> -p <headline> [description]`; what Omarchy's own battery alert uses |
+| Omarchy's battery alert | `plugins/services/battery/Service.qml` | watches UPower's display device (the laptop) only, threshold 10, once per discharge (kept in `PersistentProperties`); never the mouse, so no duplicate |
+| mouse battery | `/sys/class/power_supply/hidpp_battery_*` | what v0.0 reads: `capacity`, `status` (Discharging / Charging / Full), `online` |
+| a catch | this morning | the receiver lists the mouse (`hidraw3`) while **no** `hidpp_battery_*` exists. Whether that means off, asleep, or not yet reported since boot is unknown |
+
+**Scope**
+
+1. **Observe first (read-only)**: log `hidpp_battery_*` presence, `online`,
+   `status`, `capacity` every 10 s while the user (a) leaves the mouse idle
+   until it sleeps, (b) wakes it, (c) switches it off, (d) on again,
+   (e) plugs in the cable. The connection toasts are designed from what
+   that shows. If sleep and power-off look the same in sysfs, the
+   disconnect toast is dropped (it would fire every time the mouse naps)
+   and only "connected" stays.
+2. **One battery reader** (`MouseBattery.qml`): the reading BarWidget does
+   now (folder watch, 60 s timer, rescans gated), moved into a component
+   that BarWidget and the service both use. The widget behaves as today.
+3. **Service** (`Service.qml`, manifest `kinds: ["bar-widget", "service"]`):
+   - **Low battery**: when discharging and capacity ≤ the threshold, one
+     notification (urgency normal, 30 s): "Mouse battery low" / "G Pro at
+     14%. Plug in the cable." And one more at ≤ 5% (urgency critical).
+     Each at most once per discharge: re-armed when the status becomes
+     Charging or Full, or the capacity climbs 5 points above the threshold.
+   - **Connected / disconnected** (per step 1): a short toast (low,
+     transient, 4 s) with the battery level on connect. Nothing at shell
+     start; a change must hold 10 s before it's announced, so a flicker
+     shows nothing.
+   - Repeated notifications replace the previous one (`-r`), never pile up.
+   - "Once" survives a shell reload (`PersistentProperties`, as Omarchy's
+     battery service). After `omarchy restart shell` while still low, the
+     alert may show once more; accepted.
+4. **Settings** (`omarchy bar set keypaa.mouse <key> <value>`; the service
+   reads the widget's entry in `shell.json`, read-only, so there is one
+   place for them; defaults when the widget isn't on the bar):
+   - `lowThreshold` (already there, default 15) also drives the alert;
+   - `notifyLow` (default true);
+   - `notifyConnection` (default false: opt-in, to avoid noise).
+5. **Popup**: one dim line under the battery: "Alerts at 15%" (or
+   "Battery alerts off"), and the settings commands in the README.
+6. **CLI**: `mouse notify-test [low|critical|connected|disconnected]` sends
+   that notification as the service would (text from the same strings), so
+   each one can be looked at without draining the battery.
+7. **i18n**: en and fr for every notification.
+8. **SKILL.md**: notifications, the three settings, `notify-test`.
+
+**Out of scope**: a "fully charged" alert; sounds (Omarchy's
+`battery-low.d` hooks are for the laptop, not called); notifications for
+DPI or lighting; anything from HID++.
+
+**Acceptance criteria**
+
+1. Step 1's log exists, and the spec records what sleep, power-off and
+   charging look like in sysfs, before the service is written.
+2. With two monitors (two bars), each event notifies once.
+3. `mouse notify-test low` / `critical` / `connected` / `disconnected` show
+   the four notifications in Omarchy's style (checked by the user).
+4. A simulated discharge (the logic fed a sequence of readings in a test)
+   notifies at 15% and 5% once each, re-arms after charging, and stays
+   silent on 15 → 14 → 15 → 14 flicker.
+5. With `notifyConnection` true: switching the mouse off and on gives the
+   toasts that step 1 kept, once each, and none for a flicker under 10 s.
+6. `notifyLow false` silences the low alerts; changing `lowThreshold`
+   applies without a restart.
+7. With the widget removed from the bar, the service still notifies
+   (defaults); `omarchy plugin remove` leaves no service running.
+8. All earlier tests, renders and `tests/lifecycle.sh` still pass; the
+   lifecycle checks that add/remove enable and stop the service.
+
+**Progress (2026-12-15, mouse not at hand)**
+- Fact: with the mouse away (left at home), the receiver still lists it
+  (`hidraw3`) and **no** `hidpp_battery_*` exists. So power-off / out of
+  range = no battery entry. Sleep is still unobserved.
+- Built: `MouseBattery.qml` (shared reader), `Alerts.js` (decisions, 15
+  Node tests), `Service.qml`, settings from the bar entry, the popup's
+  alerts line, `mouse notify-test` (through `omarchy-shell keypaa.mouse
+  notifyTest`, so tests take the real path). Criterion 3 passed: the user
+  saw all four notifications.
+- Held back: `announceDisconnect` is false until the sleep check.
+- Left, with the mouse: step 1's sleep/wake/off/charge log; deciding the
+  connection toasts from it (criterion 5); criterion 2 on two monitors;
+  criterion 7 (widget removed, plugin removed); then ship.
+
+**Lighting, found with the mouse back (2026-12-15)**
+- The v0.4 gate was wrong. After a power-cycle the G Pro plays a start-up
+  cycle from its profile, then, idle, goes dark, then shows the effect we
+  set. The gate looked during the start-up cycle. So a lighting change
+  **survives the power switch**. (DPI does not: v0.3 criterion 5 held.)
+- Why breathe and cycle failed: setZoneEffect takes the effect's
+  **position** in the zone's list, not its id. The G Pro lists off, fixed,
+  cycle, breathe at 0-3, so ids 0 and 1 worked by luck; id 3 ran position 3
+  (breathe, black: dark), id 0x0A has no position (invalid argument).
+  Proved with one write the user approved: position 2, period 8000 put the
+  logo back on its own 8 s cycle.
+- The user's decision: keep lighting, under a changed rule for it alone:
+  lighting must always be one click from the mouse's own setting. So a
+  **Default** button (and `mouse led set default`) sends the profile's own
+  stored record for the zone, and Cycle and Breathe come back, sent by
+  position. The popup says "Stays through power-off". DPI keeps the
+  power-cycle rule.
+- Checked on the mouse by the user: Breathe, Cycle, Default and the accent
+  swatch from the popup.
+
+**Step 1's log (2026-12-15, 18:12–18:20)**
+
+| time | `hidpp_battery_*` | meaning |
+|---|---|---|
+| 18:12–18:18 | `_0` online=1, Discharging, 54 | idle, logo dark: sleep doesn't change the entry |
+| 18:18:19 | `_0` online=0, Unknown | switched off: the entry stays, online drops |
+| 18:19:30 | `_0` online=0, plus `_1` online=1, Charging | cable in: a **second** entry for the wired mouse |
+| 18:19:40 | `_0` online=1, 91 | cable out (the level read while charging, settles) |
+
+- Decision: sleep and power-off differ (online stays 1 asleep), so both
+  toasts ship (`announceDisconnect` true), still opt-in. Caveat: only ~5
+  minutes of idle were seen; a deeper sleep after longer is unknown.
+- Bug found and fixed: the reader stuck to `_0` while it was offline and
+  `_1` charged, so the widget showed no mouse while charging on the cable
+  (and the service would have toasted). `MouseBattery` now prefers an
+  online entry and switches when the one in use goes offline.
+
+**Closing checks (2026-12-15)**: criteria 1, 3, 4, 5 passed (the user saw
+both toasts once each; after power-on the level read 54%, so a 91% right
+after unplugging the cable was the voltage still raised from charging).
+6 by unit tests and the live `settings` IPC. 7: Omarchy destroys a
+service once its plugin isn't enabled (`_syncServices`). 2 is by design
+(only the service sends; one monitor here, not seen on two).
+- Found by the user before shipping: with the cable in, the bar said
+  "disconnected". The cable's entry gets a new number
+  (`hidpp_battery_3`) a couple of seconds after USB connects, so it wasn't
+  in the folder listing; the reader only re-listed when it found no entry
+  at all. Now an offline entry also triggers a re-list, and while no mouse
+  shows the reader looks every 10 s. Checked by the user: bolt shown,
+  unplug/replug without a toast.
+- Also found by the user: while charging, the popup said "asleep". On the
+  cable the mouse is a USB device of its own (product `C088`, nodes
+  hidraw5–7, HID++ 4.2; the battery hangs off hidraw7), and the receiver's
+  hidraw3 is offline. Discovery now sorts online nodes first and knows
+  `C088` as the wired G Pro; `mouse info --node /dev/hidraw7` read it fully
+  (same firmware, model id 4079C0880000, same DPI and profile).

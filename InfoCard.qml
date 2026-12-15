@@ -13,6 +13,8 @@ Column {
   property string infoState: "loading"
   property var info: ({})
   property string batteryText: ""
+  // v0.5: one dim line saying when the service will warn; "" hides it.
+  property string alertsText: ""
   property string errorText: ""
   property string fallbackName: ""
   property bool setupCopied: false
@@ -51,7 +53,8 @@ Column {
   }
   function pickColour(c) {
     root.ledColour = c
-    root.ledRequested("fixed", c)
+    var breathing = root.ledNow && !root.ledNow["default"] && root.ledNow.effect === "breathe"
+    root.ledRequested(breathing ? "breathe" : "fixed", c)
   }
 
   // DPI (v0.3). pendingDpi is what the user is stepping to; the widget
@@ -136,6 +139,11 @@ Column {
   Line {
     visible: root.batteryText !== ""
     text: root.batteryText
+  }
+
+  Dim {
+    visible: root.alertsText !== "" && root.batteryText !== ""
+    text: root.alertsText
   }
 
   // ok -------------------------------------------------------------------
@@ -249,17 +257,18 @@ Column {
     spacing: Style.space(4)
 
     Repeater {
-      model: [["off", "led.off"], ["fixed", "led.fixed"]]
+      model: [["default", "led.default"], ["off", "led.off"], ["fixed", "led.fixed"], ["breathe", "led.breathe"], ["cycle", "led.cycle"]]
       delegate: Button {
         required property var modelData
-        visible: root.hasEffect(modelData[0])
+        visible: modelData[0] === "default" ? root.ledZone !== null && !!root.ledZone.powerOn : root.hasEffect(modelData[0])
         text: strings.t(modelData[1])
-        selected: root.ledNow !== null && root.ledNow.effect === modelData[0]
+        selected: root.ledNow !== null && (modelData[0] === "default" ? !!root.ledNow["default"]
+                                                                       : (!root.ledNow["default"] && root.ledNow.effect === modelData[0]))
         bordered: true
         enabled: !root.ledBusy
         foreground: root.foreground
         fontSize: Style.font.bodySmall
-        onClicked: root.ledRequested(modelData[0], modelData[0] === "fixed" ? root.colourShown : "")
+        onClicked: root.ledRequested(modelData[0], modelData[0] === "fixed" || modelData[0] === "breathe" ? root.colourShown : "")
       }
     }
   }

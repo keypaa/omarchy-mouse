@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.5.0 — 2026-12-15
+
+- Battery alerts: once per discharge at your threshold (`lowThreshold`,
+  default 15%) and at 5%, re-armed by charging. Optional toasts when the
+  mouse connects or disconnects (`notifyConnection`, off by default). They
+  come from a background service, one for the whole shell. `mouse
+  notify-test` shows each one.
+- Lighting fixed: Breathe and Cycle work (effects are sent by their place
+  in the mouse's list, not their id), and **Default** puts back the effect
+  saved in the mouse's profile. Lighting changes stay through power-off on
+  the G Pro, so Default is always there.
+- The widget follows the mouse while it charges on the cable: the kernel
+  then takes the wireless battery offline and adds a new one, which the
+  widget now finds within 10 s (no "disconnected" toast either).
+- While charging on the cable, the popup and `mouse` reach the mouse
+  through the cable (product C088), so DPI, lighting and details keep
+  working; before, they said "asleep".
+- Settings set without `--json` (`showPercent false`) now work.
+
 ## v0.4.0 — 2026-12-14
 
 - Lighting in the popup: Off or a colour for the logo LED, with your

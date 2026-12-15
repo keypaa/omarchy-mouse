@@ -158,13 +158,16 @@ def cmd_dpi(args):
 def cmd_led(args):
     if args.action == "set":
         if not args.effect:
-            raise dpi.InvalidValue("usage: mouse led set off|fixed [#rrggbb]")
-        lighting.build_record(args.effect, args.colour)   # refuse junk first
+            raise dpi.InvalidValue("usage: mouse led set off|fixed|breathe|cycle|default [#rrggbb] [--period ms]")
+        if args.effect != "default":
+            lighting.build_record(args.effect, args.colour, args.period)   # refuse junk first
+        elif args.effect not in lighting.CHOICES:
+            raise dpi.InvalidValue("unknown effect: %r" % args.effect)
     device, raw = _open(args)
     try:
         t = hidpp.Transport(raw)
         if args.action == "set":
-            data = lighting.set_effect(t, args.effect, args.colour, args.zone)
+            data = lighting.set_effect(t, args.effect, args.colour, args.period, args.zone)
         else:
             data = lighting.read_led(t)
     finally:
@@ -180,7 +183,7 @@ def cmd_led(args):
         return " ".join(bits)
 
     if args.action == "set":
-        print("%s: %s (until the mouse powers off)" % (data["location"], show(data)))
+        print("%s: %s%s" % (data["location"], show(data), " (the profile's own)" if data.get("default") else ""))
         return 0
     for z in data["zones"]:
         print("zone %d  %-8s %s%s" % (z["zone"], z["location"],
@@ -188,7 +191,27 @@ def cmd_led(args):
               "" if z["writable"] else "   (read only: not checked for live writes)"))
         if z["powerOn"]:
             print("        power-on: %s" % show(z["powerOn"]))
-    print("\n`mouse led set` changes the logo until the mouse powers off.")
+    print("\n`mouse led set` changes the logo; it stays through power-off.")
+    print("`mouse led set default` puts back the profile's own effect.")
+    return 0
+
+
+NOTIFY_KINDS = ("low", "critical", "connected", "disconnected")
+
+
+def cmd_notify_test(args):
+    """Ask the running service to send one notification, as it would."""
+    import shutil
+    import subprocess
+    if not shutil.which("omarchy-shell"):
+        raise hidpp.HidppError("omarchy-shell not found: is this Omarchy?")
+    r = subprocess.run(["omarchy-shell", "keypaa.mouse", "notifyTest", args.kind],
+                       capture_output=True, text=True, timeout=10)
+    out = (r.stdout or "").strip()
+    if r.returncode != 0 or not out.startswith("sent"):
+        raise hidpp.HidppError("the keypaa.mouse service didn't answer (%s); is the plugin enabled? "
+                               "After an update, run omarchy restart shell" % ((r.stderr or out).strip() or "no output"))
+    print(out)
     return 0
 
 
@@ -261,9 +284,13 @@ def build_parser():
     p.add_argument("action", nargs="?", choices=["show", "set"], default="show")
     p.add_argument("effect", nargs="?")
     p.add_argument("colour", nargs="?")
+    p.add_argument("--period", help="breathe or cycle period in ms (1000-20000)")
     p.add_argument("--zone", type=int, help=argparse.SUPPRESS)
     p.add_argument("--json", action="store_true")
     p.add_argument("--node", help=argparse.SUPPRESS)
+    p = sub.add_parser("notify-test", help="show one of the plugin's notifications, as the service sends it")
+    p.add_argument("kind", choices=NOTIFY_KINDS)
+    p.add_argument("--json", action="store_true")
     p = sub.add_parser("status", help="what is set up, what is missing")
     p.add_argument("--json", action="store_true")
     p.add_argument("--no-bar", action="store_true", help="skip asking Omarchy about the bar")
@@ -276,7 +303,7 @@ def build_parser():
     return parser
 
 
-HANDLERS = {"list": cmd_list, "info": cmd_info, "dpi": cmd_dpi, "led": cmd_led, "status": cmd_status,
+HANDLERS = {"list": cmd_list, "info": cmd_info, "dpi": cmd_dpi, "led": cmd_led, "notify-test": cmd_notify_test, "status": cmd_status,
             "setup": cmd_setup, "uninstall": cmd_uninstall}
 
 

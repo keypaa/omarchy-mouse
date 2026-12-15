@@ -26,9 +26,10 @@ Shipped 2026-12-14. Logo LED off or a fixed colour (your theme's accent
 first), live like DPI.
 
 ### v0.5: notifications
-- Possibly as a `service` entry point (Omarchy runs those in the background).
-- Low-battery notification (once per discharge, threshold configurable).
-- Connected / disconnected toast.
+Shipped 2026-12-15. Low battery (at your threshold and at 5%), and
+opt-in connected / disconnected toasts, from a `service` that runs once for
+the whole shell. Reads sysfs only. Also fixes lighting: breathe, cycle and
+a Default button (effects are sent by position).
 
 ### v0.6: buttons and profiles
 - Reading and showing the onboard profiles (buttons, levels, rate).
@@ -42,9 +43,3 @@ first), live like DPI.
 The G Pro refuses a live rate change in onboard mode (gate of the first
 v0.4 spec, `SPEC.md` §4). Possible only if host mode turns out to be undone
 by a power-off, which needs the user's go-ahead to check.
-
-### Later: breathe and cycle on the logo
-Refused or dark on the G Pro with speeds 4000 / 8000 (`SPEC.md` §4 v0.4).
-Next try, only with the user's go-ahead: the speeds the mouse's effect info
-gives (1000 for cycle, 60 for breathe), each checked by eye and undone by a
-power-cycle.

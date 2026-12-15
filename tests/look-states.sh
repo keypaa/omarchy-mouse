@@ -34,7 +34,7 @@ from fakemouse import FakeMouse, FakeClock
 from mouselib import hidpp, info
 m = FakeMouse(); print(json.dumps(info.read_info(hidpp.Transport(m, clock=FakeClock(m)))))')
 battery="batteryText=Battery 56% · on battery"
-card ok        infoState=ok "info=$info" "$battery"
+card ok        infoState=ok "info=$info" "$battery" "alertsText=Battery alerts at 15% and 5%"
 card loading   infoState=loading fallbackName="G Pro Wireless Gaming Mouse" "$battery"
 name='fallbackName=G Pro Wireless Gaming Mouse'
 card setup     infoState=setup "$name" "$battery" 'setupStatus={"cli":"missing","rule":"missing","access":"missing","ready":false}'

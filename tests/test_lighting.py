@@ -26,9 +26,9 @@ class Persistence(unittest.TestCase):
 
     def test_library_always_sends_zero(self):
         mouse = FakeMouse()
-        for effect, colour in (("off", None), ("fixed", "#00ff00")):
+        for effect, colour in (("off", None), ("fixed", "#00ff00"), ("breathe", "#0000ff"), ("cycle", None), ("default", None)):
             lighting.set_effect(transport(mouse), effect, colour)
-        self.assertEqual(len(mouse.led_writes), 2)
+        self.assertEqual(len(mouse.led_writes), 5)
         for sent in mouse.led_writes:
             self.assertEqual((len(sent), sent[0], sent[12]), (13, 1, 0))
 
@@ -43,25 +43,40 @@ class Records(unittest.TestCase):
     def test_build(self):
         self.assertEqual(lighting.build_record("off").hex(), "00" * 11)
         self.assertEqual(lighting.build_record("fixed", "#FF8000").hex(), "01ff8000" + "00" * 7)
+        self.assertEqual(lighting.build_record("breathe", "00ff00", "3000").hex(), "0a00ff000bb8" + "00" * 5)
+        self.assertEqual(lighting.build_record("cycle").hex(), "030000000000" + "1f40" + "000000")
 
     def test_profile_slot_decodes(self):
         slot = bytes.fromhex("0300000000001f40000000")
         self.assertEqual(lighting.decode_record(slot), {"effect": "cycle", "period": 8000})
 
-    def test_breathe_and_cycle_not_sent(self):
-        # refused / dark on the G Pro (2026-12-14): later version
-        mouse = FakeMouse()
-        for effect in ("breathe", "cycle"):
-            with self.assertRaises(lighting.InvalidValue):
-                lighting.set_effect(transport(mouse), effect, "#ffffff")
-        self.assertEqual(mouse.led_writes, [])
-
     def test_refusals(self):
         for args in (("blink",), ("fixed", "red"), ("fixed", "#12345"), ("fixed", None),
-                     ("cycle",), ("breathe", "#ffffff")):
+                     ("breathe", None), ("cycle", None, "999"), ("cycle", None, "20001"),
+                     ("breathe", "#ffffff", "x"), ("default",)):
             with self.assertRaises(lighting.InvalidValue) as cm:
                 lighting.build_record(*args)
             self.assertEqual(cm.exception.code, 6)
+
+
+class Positions(unittest.TestCase):
+    """setZoneEffect takes the effect's position in the zone's list, not its
+    id (G Pro, 2026-12-15: id 3 ran breathe, id 0x0A was refused)."""
+
+    def sent(self, effect, colour=None, period=None):
+        mouse = FakeMouse()
+        lighting.set_effect(transport(mouse), effect, colour, period)
+        return mouse.led_writes[0].hex(" ")
+
+    def test_exact_bytes(self):
+        self.assertEqual(self.sent("off"), "01 00 00 00 00 00 00 00 00 00 00 00 00")
+        self.assertEqual(self.sent("fixed", "#ff0000"), "01 01 ff 00 00 00 00 00 00 00 00 00 00")
+        # the write that put the user's logo back on its cycle, 2026-12-15
+        self.assertEqual(self.sent("cycle"), "01 02 00 00 00 00 00 1f 40 00 00 00 00")
+        self.assertEqual(self.sent("breathe", "#00ff00", "4000"), "01 03 00 ff 00 0f a0 00 00 00 00 00 00")
+
+    def test_default_is_the_profile_record(self):
+        self.assertEqual(self.sent("default"), "01 02 00 00 00 00 00 1f 40 00 00 00 00")
 
 
 class Zones(unittest.TestCase):
@@ -108,7 +123,7 @@ class Cli(unittest.TestCase):
     def test_set_fixed(self):
         code, out, mouse = self.run_cli("led", "set", "fixed", "#00ff00", "--json")
         self.assertEqual(code, 0)
-        self.assertEqual(json.loads(out), {"effect": "fixed", "colour": "#00ff00", "zone": 1, "location": "logo"})
+        self.assertEqual(json.loads(out), {"effect": "fixed", "colour": "#00ff00", "zone": 1, "location": "logo", "default": False})
         self.assertEqual(len(mouse.led_writes), 1)
 
     def test_invalid_exits_6_and_sends_nothing(self):

@@ -38,5 +38,17 @@
   "led.off": "Éteint",
   "led.fixed": "Couleur",
   "led.failed": "Éclairage inchangé : %1",
-  "led.note": "Jusqu'à l'extinction de la souris. La première couleur est l'accent de votre thème."
+  "led.note": "Reste après l'extinction. Par défaut remet l'effet de la souris. La première couleur est l'accent de votre thème.",
+  "notify.lowTitle": "Batterie de la souris faible",
+  "notify.lowBody": "%1 à %2 %. Branchez le câble.",
+  "notify.criticalTitle": "Batterie de la souris presque vide",
+  "notify.criticalBody": "%1 à %2 %. Elle va bientôt s'éteindre.",
+  "notify.connectedTitle": "Souris connectée",
+  "notify.connectedBody": "%1, batterie %2 %",
+  "notify.disconnectedTitle": "Souris déconnectée",
+  "card.alerts": "Alertes batterie à %1 % et 5 %",
+  "card.alertsOff": "Alertes batterie désactivées",
+  "led.default": "Par défaut",
+  "led.breathe": "Respiration",
+  "led.cycle": "Cycle"
 }

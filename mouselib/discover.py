@@ -4,7 +4,10 @@ import os
 
 SYS_HIDRAW = "/sys/class/hidraw"
 LOGITECH = "046D"
-PREFERRED = ("4079",)  # G Pro Wireless first; more mice join here
+# G Pro Wireless: 4079 through its receiver, C088 on its USB cable (while
+# charging the receiver loses it and the cable's node answers). More mice
+# join here.
+PREFERRED = ("4079", "C088")
 
 
 def _uevent(path):
@@ -35,7 +38,7 @@ def _online(device_dir):
 
 
 def find_devices(root=SYS_HIDRAW, dev="/dev"):
-    """Paired HID++ devices (not receivers), preferred products first."""
+    """Paired HID++ devices (not receivers): online first, then preferred products."""
     found = []
     try:
         nodes = sorted(os.listdir(root))
@@ -56,5 +59,5 @@ def find_devices(root=SYS_HIDRAW, dev="/dev"):
             "hidName": info.get("HID_NAME", "").strip()[:64],
             "online": _online(device_dir),
         })
-    found.sort(key=lambda d: (d["productId"] not in PREFERRED, d["node"]))
+    found.sort(key=lambda d: (d["online"] is not True, d["productId"] not in PREFERRED, d["node"]))
     return found
