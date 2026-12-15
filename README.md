@@ -1,5 +1,7 @@
 # omarchy-mouse
 
+[![tests](https://github.com/keypaa/omarchy-mouse/actions/workflows/tests.yml/badge.svg)](https://github.com/keypaa/omarchy-mouse/actions/workflows/tests.yml)
+
 Your Logitech wireless mouse in the [Omarchy](https://omarchy.org) bar.
 
 <img src="docs/bar.png" width="360" alt="The right end of an Omarchy bar: the mouse icon with 95%, beside the other status icons">
@@ -145,6 +147,10 @@ python3 -m unittest discover -s tests   # protocol, setup, skill
 tests/lifecycle.sh                      # omarchy plugin add/update/remove, install.sh
 tests/look-states.sh                    # renders every bar and popup state
 ```
+
+GitHub runs the unit tests (Python and the Node-run suites) on every push
+and pull request. The lifecycle and render scripts need a running Omarchy,
+so run them locally before sending a change.
 
 ## License
 

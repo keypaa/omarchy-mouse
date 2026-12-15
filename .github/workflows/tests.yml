@@ -1,0 +1,37 @@
+# Unit tests on every push to master and every pull request (SPEC §4 v0.9.1).
+# Nothing here needs Omarchy, a mouse or root; the QML renders and the
+# plugin lifecycle test stay local (they need a running Omarchy shell).
+name: tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: "22"
+      - name: Syntax of the QML-side JavaScript
+        run: for f in Alerts.js Battery.js Colour.js Follow.js; do sed '/^\.pragma library/d' "$f" > "$RUNNER_TEMP/$f" && node --check "$RUNNER_TEMP/$f"; done
+      - name: Unit tests (Python, and the Node-run suites)
+        env:
+          MOUSE_REQUIRE_NODE: "1"
+        run: python3 -m unittest discover -s tests -v

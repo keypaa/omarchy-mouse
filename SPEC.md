@@ -1075,3 +1075,37 @@ showPercent briefly on (set back to false). Fresh install from the public
 GitHub URL in a throwaway HOME, with no git credentials: add, validate,
 setup, folder clean, uninstall + remove all pass. Description and topics
 set.
+
+### v0.9.1: tests on GitHub (proposed)
+
+The repo is public, so changes can come from others. Checked before writing
+(2026-12-15): all 80 unit tests pass with a bare environment (`env -i`), and
+none needs Omarchy, a mouse, udev or root (the root helper's tests expect a
+refusal as a normal user). tests/lifecycle.sh and tests/look-states.sh do
+need Omarchy, so they stay local.
+
+**Scope**
+1. `.github/workflows/tests.yml`, run on every push to master and every
+   pull request:
+   - ubuntu-latest, Python 3.13 (Omarchy's) and Node 22;
+   - `python3 -m unittest discover -s tests`, with `MOUSE_REQUIRE_NODE=1`
+     so the three Node-run suites (alerts, colour, battery/follow) fail
+     instead of skipping if Node were missing;
+   - `node --check` on the four `.js` files.
+2. Locked down: `permissions: contents: read`, no secrets, actions pinned
+   to full commit SHAs (with the version in a comment), a 10-minute
+   timeout, and a newer run on the same branch cancels the older one.
+3. The Node-run Python tests honour `MOUSE_REQUIRE_NODE` (skip locally
+   without Node as today; fail when it's set).
+4. A tests badge at the top of the README; a line under "Developing" on
+   what CI runs and what stays local.
+
+**Out of scope**: running the QML renders or lifecycle in CI (they need
+Omarchy and a Wayland shell), release automation, Dependabot.
+
+**Acceptance criteria**
+1. The workflow passes on GitHub for the push that adds it (checked with
+   `gh run`), and the badge shows it.
+2. A deliberately broken test on a throwaway branch makes it fail, then the
+   branch is deleted (not merged).
+3. All earlier tests and checks pass locally.

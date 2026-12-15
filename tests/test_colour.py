@@ -8,7 +8,8 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-@unittest.skipUnless(shutil.which("node"), "node not installed")
+# MOUSE_REQUIRE_NODE=1 (set in CI): fail rather than skip without Node.
+@unittest.skipUnless(shutil.which("node") or os.environ.get("MOUSE_REQUIRE_NODE") == "1", "node not installed")
 class Colour(unittest.TestCase):
     def test_colour_logic(self):
         r = subprocess.run(["node", os.path.join(HERE, "colour.test.js")], capture_output=True, text=True)
