@@ -13,8 +13,13 @@ Column {
   property string infoState: "loading"
   property var info: ({})
   property string batteryText: ""
-  // v0.5: one dim line saying when the service will warn; "" hides it.
-  property string alertsText: ""
+  // v0.6: the title line's battery; -1 hides it.
+  property int batteryPercent: -1
+  property bool charging: false
+  readonly property string batteryGlyph: root.charging ? "\u{F0084}"  // md-battery_charging
+    : root.batteryPercent >= 95 ? "\u{F0079}"                          // md-battery
+    : root.batteryPercent < 10 ? "\u{F008E}"                           // md-battery_outline
+    : String.fromCodePoint(0xF007A + Math.floor(root.batteryPercent / 10) - 1)  // md-battery_10 … _90
   property string errorText: ""
   property string fallbackName: ""
   property bool setupCopied: false
@@ -41,6 +46,26 @@ Column {
   readonly property string accentHex: root.hex(Commons.Color.accent)
   readonly property string colourShown: root.ledColour !== "" ? root.ledColour : root.accentHex
   readonly property var swatches: [root.accentHex, "#ff0000", "#ff8000", "#00ff00", "#0080ff", "#ffffff"]
+  readonly property var swatchKeys: ["led.colour.accent", "led.colour.red", "led.colour.orange", "led.colour.green", "led.colour.blue", "led.colour.white"]
+  // v0.6: icon buttons, only those this zone can do.
+  readonly property var ledButtons: {
+    var all = [
+      { effect: "default", icon: "\u{F099B}" },  // md-restore
+      { effect: "off", icon: "\u{F0E50}" },      // md-lightbulb_off_outline
+      { effect: "fixed", icon: "\u{F03D8}" },    // md-palette
+      { effect: "breathe", icon: "\u{F1853}" },  // md-circle_opacity
+      { effect: "cycle", icon: "\u{F04E6}" }     // md-sync
+    ]
+    var out = []
+    for (var i = 0; i < all.length; i++) {
+      var ok = all[i].effect === "default" ? (root.ledZone !== null && !!root.ledZone.powerOn) : root.hasEffect(all[i].effect)
+      if (ok) out.push(all[i])
+    }
+    return out
+  }
+  function ledKey(effect) {
+    return { off: "led.off", fixed: "led.fixed", breathe: "led.breathe", cycle: "led.cycle" }[effect] || "led.fixed"
+  }
 
   function hex(c) {
     function h(x) { var s = Math.round(x * 255).toString(16); return s.length < 2 ? "0" + s : s }
@@ -93,26 +118,6 @@ Column {
 
   Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
-  readonly property var features: root.info && root.info.features ? root.info.features : []
-  readonly property var mainFirmware: {
-    var fw = root.info && root.info.firmware ? root.info.firmware : []
-    for (var i = 0; i < fw.length; i++) if (fw[i].type === "main") return fw[i]
-    return fw.length ? fw[0] : null
-  }
-  // Public features only: hidden and engineering ones, and the two every
-  // HID++ 2.0 device has, are left out of both the count and the list.
-  readonly property var publicFeatures: {
-    var out = []
-    for (var i = 0; i < root.features.length; i++) {
-      var f = root.features[i]
-      if (f.flags && (f.flags.indexOf("hidden") !== -1 || f.flags.indexOf("engineering") !== -1)) continue
-      if (f.id === "0x0000" || f.id === "0x0001") continue
-      out.push(String(f.name))
-    }
-    return out
-  }
-  readonly property string featureList: root.publicFeatures.join(" · ")
-
   component Line: Text {
     width: root.width
     textFormat: Text.PlainText
@@ -127,96 +132,126 @@ Column {
     font.pixelSize: Style.font.bodySmall
   }
 
-  Line {
-    text: (root.infoState === "ok" && root.info.name) ? String(root.info.name)
-      : (root.fallbackName || strings.t("model.unknown"))
-    font.pixelSize: Style.font.subtitle
-    font.bold: true
-    elide: Text.ElideRight
-    wrapMode: Text.NoWrap
+  // Title line (v0.6): name on the left; in the ok state the battery sits
+  // on the right as a glyph and %. Other states keep the battery line below.
+  Item {
+    width: root.width
+    height: titleName.implicitHeight
+
+    Line {
+      id: titleName
+      width: root.width - (titleBattery.visible ? titleBattery.implicitWidth + Style.space(8) : 0)
+      text: (root.infoState === "ok" && root.info.name) ? String(root.info.name)
+        : (root.fallbackName || strings.t("model.unknown"))
+      font.pixelSize: Style.font.subtitle
+      font.bold: true
+      elide: Text.ElideRight
+      wrapMode: Text.NoWrap
+    }
+
+    Line {
+      id: titleBattery
+      visible: root.infoState === "ok" && root.batteryPercent >= 0
+      width: implicitWidth
+      anchors.right: parent.right
+      anchors.verticalCenter: titleName.verticalCenter
+      wrapMode: Text.NoWrap
+      opacity: 0.8
+      text: root.batteryGlyph + " " + strings.t("card.percent").arg(Commons.I18n.formatNumber(root.batteryPercent))
+    }
   }
 
   Line {
-    visible: root.batteryText !== ""
+    visible: root.infoState !== "ok" && root.batteryText !== ""
     text: root.batteryText
   }
 
-  Dim {
-    visible: root.alertsText !== "" && root.batteryText !== ""
-    text: root.alertsText
+  component Header: Item {
+    property string label: ""
+    property string value: ""
+    width: root.width
+    height: headerLabel.implicitHeight
+    Dim { id: headerLabel; width: implicitWidth; text: parent.label; font.bold: true; opacity: 0.8 }
+    Dim { width: implicitWidth; anchors.right: parent.right; text: parent.value; wrapMode: Text.NoWrap }
   }
 
-  // ok -------------------------------------------------------------------
-  Dim {
-    visible: root.infoState === "ok" && root.mainFirmware !== null
-    text: root.mainFirmware
-      ? strings.t("card.firmware").arg(String(root.mainFirmware.name) + " " + String(root.mainFirmware.version))
-          .arg(String(root.mainFirmware.build)).arg(String(root.info.protocol || "?"))
-      : ""
-  }
-
-  // DPI (v0.3) -------------------------------------------------------------
+  // DPI (v0.3; laid out in v0.6) -------------------------------------------
   Item {
     visible: root.infoState === "ok" && root.dpiInfo !== null
     width: root.width
-    height: Style.space(8)
+    height: Style.space(4)
   }
 
-  Row {
+  Item {
     visible: root.infoState === "ok" && root.dpiInfo !== null
-    spacing: Style.space(8)
+    width: root.width
+    height: Math.max(dpiLabel.implicitHeight, stepper.implicitHeight)
 
-    Line {
+    Dim {
+      id: dpiLabel
       width: implicitWidth
       anchors.verticalCenter: parent.verticalCenter
       text: strings.t("dpi.label")
       font.bold: true
+      opacity: 0.8
     }
 
-    Button {
-      text: "\u2212"
-      bordered: true
-      enabled: !root.dpiBusy && root.dpiRange !== null && root.dpiShown > root.dpiRange.min
-      foreground: root.foreground
-      tooltipText: strings.t("dpi.down")
-      onClicked: root.stepDpi(-1)
-    }
+    Row {
+      id: stepper
+      anchors.right: parent.right
+      spacing: Style.space(4)
 
-    Line {
-      id: dpiValue
-      width: Style.space(64)
-      horizontalAlignment: Text.AlignHCenter
-      anchors.verticalCenter: parent.verticalCenter
-      text: Commons.I18n.formatNumber(root.dpiShown)
-      font.pixelSize: Style.font.subtitle + Style.space(4)
-      font.bold: true
-      opacity: root.dpiBusy ? 0.6 : 1
-
-      WheelHandler {
-        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-        onWheel: function(event) { root.stepDpi(event.angleDelta.y > 0 ? 1 : -1) }
+      Button {
+        iconText: "\u{F0374}"  // md-minus
+        enabled: !root.dpiBusy && root.dpiRange !== null && root.dpiShown > root.dpiRange.min
+        foreground: root.foreground
+        horizontalPadding: Style.space(4)
+        tooltipText: strings.t("dpi.down")
+        onClicked: root.stepDpi(-1)
       }
-    }
 
-    Button {
-      text: "+"
-      bordered: true
-      enabled: !root.dpiBusy && root.dpiRange !== null && root.dpiShown < root.dpiRange.max
-      foreground: root.foreground
-      tooltipText: strings.t("dpi.up")
-      onClicked: root.stepDpi(1)
+      Line {
+        width: Style.space(52)
+        anchors.verticalCenter: parent.verticalCenter
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.NoWrap
+        text: Commons.I18n.formatNumber(root.dpiShown)
+        font.bold: true
+        opacity: root.dpiBusy ? 0.6 : 1
+
+        WheelHandler {
+          acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+          onWheel: function(event) { root.stepDpi(event.angleDelta.y > 0 ? 1 : -1) }
+        }
+      }
+
+      Button {
+        iconText: "\u{F0415}"  // md-plus
+        enabled: !root.dpiBusy && root.dpiRange !== null && root.dpiShown < root.dpiRange.max
+        foreground: root.foreground
+        horizontalPadding: Style.space(4)
+        tooltipText: strings.t("dpi.up")
+        onClicked: root.stepDpi(1)
+      }
     }
   }
 
-  Flow {
+  Row {
     visible: root.infoState === "ok" && root.dpiLevels.length > 0
-    width: root.width
     spacing: Style.space(4)
+
+    WheelHandler {
+      acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+      onWheel: function(event) { root.stepDpi(event.angleDelta.y > 0 ? 1 : -1) }
+    }
 
     Repeater {
       model: root.dpiLevels
       delegate: Button {
         required property var modelData
+        required property int index
+        width: (root.width - (root.dpiLevels.length - 1) * Style.space(4)) / root.dpiLevels.length
+        horizontalPadding: 0
         text: Commons.I18n.formatNumber(modelData)
         selected: modelData === root.dpiShown
         bordered: true
@@ -233,42 +268,37 @@ Column {
     text: strings.t("dpi.failed").arg(root.dpiError)
   }
 
-  Dim {
-    visible: root.infoState === "ok" && root.dpiInfo !== null
-    text: root.dpiLevels.length > 0 ? strings.t("dpi.note") : strings.t("dpi.noteNoLevels")
-  }
-
-  // Lighting (v0.4) ---------------------------------------------------------
+  // Lighting (v0.4; icons in v0.6) ------------------------------------------
   Item {
     visible: root.infoState === "ok" && root.ledZone !== null
     width: root.width
     height: Style.space(4)
   }
 
-  Line {
+  Header {
     visible: root.infoState === "ok" && root.ledZone !== null
-    text: strings.t("led.title")
-    font.bold: true
+    label: strings.t("led.title")
+    value: root.ledNow === null ? "" : root.ledNow["default"] ? strings.t("led.default") : strings.t(root.ledKey(root.ledNow.effect))
   }
 
-  Flow {
+  Row {
     visible: root.infoState === "ok" && root.ledZone !== null
-    width: root.width
     spacing: Style.space(4)
 
     Repeater {
-      model: [["default", "led.default"], ["off", "led.off"], ["fixed", "led.fixed"], ["breathe", "led.breathe"], ["cycle", "led.cycle"]]
+      model: root.ledButtons
       delegate: Button {
         required property var modelData
-        visible: modelData[0] === "default" ? root.ledZone !== null && !!root.ledZone.powerOn : root.hasEffect(modelData[0])
-        text: strings.t(modelData[1])
-        selected: root.ledNow !== null && (modelData[0] === "default" ? !!root.ledNow["default"]
-                                                                       : (!root.ledNow["default"] && root.ledNow.effect === modelData[0]))
+        width: (root.width - (root.ledButtons.length - 1) * Style.space(4)) / root.ledButtons.length
+        horizontalPadding: 0
+        iconText: modelData.icon
+        selected: root.ledNow !== null && (modelData.effect === "default" ? !!root.ledNow["default"]
+                                                                          : (!root.ledNow["default"] && root.ledNow.effect === modelData.effect))
         bordered: true
         enabled: !root.ledBusy
         foreground: root.foreground
-        fontSize: Style.font.bodySmall
-        onClicked: root.ledRequested(modelData[0], modelData[0] === "fixed" || modelData[0] === "breathe" ? root.colourShown : "")
+        tooltipText: strings.t("led.tip." + modelData.effect)
+        onClicked: root.ledRequested(modelData.effect, modelData.effect === "fixed" || modelData.effect === "breathe" ? root.colourShown : "")
       }
     }
   }
@@ -291,10 +321,17 @@ Column {
         border.color: modelData === root.colourShown ? root.foreground : Qt.darker(root.foreground, 2.2)
 
         MouseArea {
+          id: swatchMouse
           anchors.fill: parent
           enabled: !root.ledBusy
+          hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
           onClicked: root.pickColour(parent.modelData)
+        }
+
+        PanelToolTip {
+          visible: swatchMouse.containsMouse
+          text: strings.t(root.swatchKeys[parent.index])
         }
       }
     }
@@ -303,23 +340,6 @@ Column {
   Line {
     visible: root.infoState === "ok" && root.ledZone !== null && root.ledError !== ""
     text: strings.t("led.failed").arg(root.ledError)
-  }
-
-  Dim {
-    visible: root.infoState === "ok" && root.ledZone !== null
-    text: strings.t("led.note")
-  }
-
-  Line {
-    visible: root.infoState === "ok"
-    topPadding: Style.space(4)
-    text: strings.tn("card.features", root.publicFeatures.length).arg(Commons.I18n.formatNumber(root.publicFeatures.length))
-    font.bold: true
-  }
-
-  Dim {
-    visible: root.infoState === "ok" && root.featureList !== ""
-    text: root.featureList
   }
 
   // other states ---------------------------------------------------------

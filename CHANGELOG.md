@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.6.0 — 2026-12-15
+
+- A lighter popup: battery in the title line, DPI levels across the row
+  with a small − / + beside the value, lighting as five icons (Default,
+  Off, Colour, Breathe, Cycle). Every button and swatch has a short
+  tooltip.
+- Firmware, features and the battery alerts line left the popup: see
+  `mouse info` and `omarchy-shell keypaa.mouse settings`.
+- tests/look-card.sh can render any card file (`CARD=…`), for mockups.
+
 ## v0.5.1 — 2026-12-15
 
 - The popup's DPI follows the DPI button under the mouse: it's read again

@@ -1,11 +1,15 @@
 # omarchy-mouse
 
 Your Logitech wireless mouse in the [Omarchy](https://omarchy.org) bar: its
-battery at a glance, and a popup to change its DPI and logo lighting, and see what the mouse
-says about itself over HID++. Built for the G Pro Wireless first; other HID++ mice are on the
+battery at a glance, and a light popup to change its DPI and logo lighting. Hover any
+button to see what it does. Built for the G Pro Wireless first; other HID++ mice are on the
 [roadmap](ROADMAP.md).
 
-<img src="docs/popup.png" width="340" alt="The popup: name, battery, firmware, DPI and features of a G Pro Wireless">
+<img src="docs/popup.png" width="340" alt="The popup: name and battery, DPI levels, lighting icons and colours of a G Pro Wireless">
+
+The popup keeps to what you change day to day. The rest is a command away:
+`mouse info` shows the firmware, HID++ version and feature table, and
+`omarchy-shell keypaa.mouse settings` shows the battery alert settings.
 
 DPI changes are live: they last until the mouse powers off, and the
 mouse's own DPI button still switches between the levels saved on it.

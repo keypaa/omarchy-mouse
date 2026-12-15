@@ -34,7 +34,8 @@ from fakemouse import FakeMouse, FakeClock
 from mouselib import hidpp, info
 m = FakeMouse(); print(json.dumps(info.read_info(hidpp.Transport(m, clock=FakeClock(m)))))')
 battery="batteryText=Battery 56% · on battery"
-card ok        infoState=ok "info=$info" "$battery" "alertsText=Battery alerts at 15% and 5%"
+card ok        infoState=ok "info=$info" "$battery" batteryPercent=56 'ledNow={"effect":"cycle","default":true}'
+card charging  infoState=ok "info=$info" "$battery" batteryPercent=91 charging=true
 card loading   infoState=loading fallbackName="G Pro Wireless Gaming Mouse" "$battery"
 name='fallbackName=G Pro Wireless Gaming Mouse'
 card setup     infoState=setup "$name" "$battery" 'setupStatus={"cli":"missing","rule":"missing","access":"missing","ready":false}'
@@ -42,7 +43,7 @@ card setup-cli infoState=setup "$name" "$battery" 'setupStatus={"cli":"missing",
 card settingup infoState=settingup "$name" "$battery" 'setupStatus={"cli":"ready","rule":"missing","access":"missing","ready":false}'
 card setup-failed infoState=setup "$name" "$battery" 'setupStatus={"cli":"ready","rule":"outdated","access":"missing","ready":false}' "setupError=fail  bin/mouse-root install exited 1"
 card asleep    infoState=asleep fallbackName="G Pro Wireless Gaming Mouse" "batteryText=Mouse not connected"
-card dpi-busy  infoState=ok "info=$info" "$battery" pendingDpi=1250 dpiBusy=true
+card dpi-busy  infoState=ok "info=$info" "$battery" batteryPercent=56 pendingDpi=1250 dpiBusy=true
 card dpi-error infoState=ok "info=$info" "$battery" "dpiError=sent 800 but the mouse reports 1600"
 card led-busy  infoState=ok "info=$info" "$battery" ledBusy=true 'ledNow={"effect":"fixed","colour":"#00ff00"}' ledColour=#00ff00
 card led-error infoState=ok "info=$info" "$battery" "ledError=zone 0 (primary) is not checked for live writes"

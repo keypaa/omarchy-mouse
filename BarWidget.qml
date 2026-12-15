@@ -394,9 +394,8 @@ BarWidget {
       setupCopied: root.setupCopied
       setupStatus: root.setupStatus
       setupError: root.setupError
-      alertsText: root.notifyLow
-        ? strings.t("card.alerts").arg(Commons.I18n.formatNumber(root.lowThreshold))
-        : strings.t("card.alertsOff")
+      batteryPercent: root.present ? root.capacity : -1
+      charging: root.charging
       batteryText: root.present
         ? strings.t("card.battery").arg(Commons.I18n.formatNumber(root.capacity)).arg(root.statusText())
         : strings.t("tooltip.absent")

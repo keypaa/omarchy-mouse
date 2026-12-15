@@ -812,3 +812,50 @@ notifications (option B).
 4. All earlier tests and checks pass.
 
 **Result (2026-12-15)**: criteria 1–3 checked by the user; tests pass.
+
+### v0.6.0: a lighter popup
+
+The popup shows everything every time: about 30 lines in five sections.
+The user picked a design from mockups (board "Mouse popup mockups": B with
+DPI layout D2 and the opacity icon for Breathe). Nothing sent to the mouse
+changes; only the popup's look.
+
+**Scope**
+1. Title line: the mouse's name on the left, battery glyph and % on the
+   right (charging glyph while charging). The asleep, setup, loading, no
+   mouse and error states keep what they say today.
+2. DPI: a small "DPI" header with a borderless − value + on its right;
+   below it the five levels fill the row, the current one selected (none
+   when the value is between levels). Scrolling over the levels or the value
+   steps by 50, as scrolling the value does today.
+3. Lighting: a small "Lighting" header with the current effect name on its
+   right; below it five equal icon buttons: Default (restore), Off (bulb
+   off), Colour (palette), Breathe (opacity), Cycle (sync); then the
+   swatches, unchanged.
+4. Every button and swatch has a short tooltip saying what it does, e.g.
+   "Breathe: fades the colour in and out", "Lower (−50)", "Default: the
+   mouse's own effect", first swatch "Your theme's accent". The DPI level
+   buttons have none (changed after the user's check: they say enough).
+5. Removed from the popup: the battery alerts line, firmware/HID++ line,
+   feature list, and both help notes (their content moves into tooltips).
+   They stay available: firmware and features in `mouse info [--json]`,
+   alert settings in `omarchy-shell keypaa.mouse settings`; README and
+   SKILL.md say so.
+6. English and French strings; strings no longer used are dropped.
+
+**Out of scope**: new commands, the bar strip itself, anything the mouse
+is sent.
+
+**Acceptance criteria**
+1. tests/look-states.sh renders every state without QML warnings, and the
+   ok state matches the mockup.
+2. On the real popup: DPI −/+, levels, scroll, and all five lighting
+   buttons and swatches still work (checked by the user), and hovering each
+   shows its tooltip.
+3. `mouse info` shows the firmware and features; `omarchy-shell
+   keypaa.mouse settings` shows the alert settings.
+4. All earlier tests and checks pass.
+
+**Result (2026-12-15)**: approved and built; the user checked the popup and
+asked for shorter tooltips (− / +, Default) and none on the DPI levels,
+which shipped. Tests, state renders, lifecycle and validate pass.

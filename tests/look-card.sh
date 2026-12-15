@@ -16,7 +16,7 @@ mkdir -p "$work/config"
 for item in "$OMARCHY_PATH"/shell/*; do
   [[ $(basename "$item") == "shell.qml" ]] || ln -s "$item" "$work/config/$(basename "$item")"
 done
-card_url="file://$here/InfoCard.qml"
+card_url="file://${CARD:-$here/InfoCard.qml}"
 cat > "$work/config/shell.qml" <<EOF
 import QtQuick
 import Quickshell

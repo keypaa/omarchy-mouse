@@ -31,6 +31,9 @@ opt-in connected / disconnected toasts, from a `service` that runs once for
 the whole shell. Reads sysfs only. Also fixes lighting: breathe, cycle and
 a Default button (effects are sent by position).
 
+### v0.6: a lighter popup
+Shipped: essentials only, icons and tooltips; details moved to `mouse info`.
+
 ### v1.0: other mice
 - Capabilities fully driven by the feature table; `devices/` for quirks.
 
