@@ -1,26 +1,24 @@
 # omarchy-mouse
 
-Your Logitech wireless mouse in the [Omarchy](https://omarchy.org) bar: its
-battery at a glance, and a light popup to change its DPI and logo lighting. Hover any
-button to see what it does. Built for the G Pro Wireless first; other HID++ mice are on the
-[roadmap](ROADMAP.md).
+Your Logitech wireless mouse in the [Omarchy](https://omarchy.org) bar.
 
-<img src="docs/popup.png" width="340" alt="The popup: name and battery, DPI levels, lighting icons and colours of a G Pro Wireless">
+<img src="docs/bar.png" width="360" alt="The right end of an Omarchy bar: the mouse icon with 95%, beside the other status icons">
 
-The popup keeps to what you change day to day. The rest is a command away:
-`mouse info` shows the firmware, HID++ version and feature table, and
-`omarchy-shell keypaa.mouse settings` shows the battery alert settings.
+- **Battery** in the bar, with a heads-up when it runs low, and the time
+  left a click away in the popup.
+- **DPI**, live: the five levels saved on the mouse, or ±50 at a time.
+- **Logo lighting**: off, a colour, breathing, cycling, or **Theme**, which
+  follows your Omarchy theme's accent as you switch themes. Pick any colour
+  with the picker or an on-screen eyedropper.
+- A `mouse` command for all of it, and notes for coding agents in
+  [SKILL.md](SKILL.md).
 
-DPI changes are live: they last until the mouse powers off, and the
-mouse's own DPI button still switches between the levels saved on it.
-The **Theme** button (Omarchy's logo) gives the logo your theme's accent and
-keeps it in step when you switch themes; any other lighting choice ends that.
-The battery shows an estimate of the time left once it has 30 minutes of data.
-The **+** after the colours opens a picker for your own colour (strips, a hex
-field, or an eyedropper for any colour on screen); the popup remembers it.
-Lighting changes stay through power-off on the G Pro; **Default** in the
-popup (or `mouse led set default`) always puts back the effect saved in the
-mouse's profile. Nothing is written to the mouse's profile itself.
+<img src="docs/popup.png" width="340" alt="The popup: battery, DPI levels, lighting buttons and colours">
+
+Hover any button in the popup to see what it does.
+
+**Tested with the Logitech G Pro Wireless.** Other Logitech mice that speak
+HID++ 2.0 may well work, but haven't been tried; see [Other mice](#other-mice).
 
 ## Install
 
@@ -30,9 +28,13 @@ omarchy plugin add https://github.com/keypaa/omarchy-mouse --enable
 
 Then click the mouse icon in the bar. The popup offers **Set up**, which
 links the `mouse` command into `~/.local/bin` and installs a udev rule;
-Omarchy asks for your password once.
+Omarchy asks for your password once. Until then the battery already shows:
+the kernel provides it.
 
 <img src="docs/setup.png" width="340" alt="The setup checklist in the popup">
+
+Everything it needs is stock on Omarchy: the kernel's `logitech-hidpp`
+driver, Python 3, and `hyprpicker` for the eyedropper.
 
 Update with `omarchy plugin update keypaa.mouse`, then `omarchy restart shell`
 to load the new version (Omarchy doesn't reload plugin code on its own yet).
@@ -48,6 +50,22 @@ git clone https://github.com/keypaa/omarchy-mouse ~/Work/mouse
 ~/Work/mouse/install.sh
 ```
 
+## What it writes to your mouse
+
+Only what you click, and nothing you can't undo:
+
+- **DPI** changes are live: they last until the mouse powers off, and its
+  own DPI button still switches between the levels saved on it.
+- **Lighting** changes stay through power-off (on the G Pro). **Default** in
+  the popup, or `mouse led set default`, always puts back the effect saved
+  in the mouse.
+- **Theme** mode is the one write you don't click each time: once you've
+  chosen it, the logo gets the new accent when you switch themes. Any other
+  lighting choice ends it.
+- Nothing is written to the mouse's onboard profiles or flash. Every
+  message is checked against an allow-list before it's sent: the getters it
+  reads, and exactly two setters (DPI and the logo's effect).
+
 ## Settings
 
 ```bash
@@ -57,12 +75,17 @@ omarchy bar set keypaa.mouse notifyLow false          # no low-battery alerts
 omarchy bar set keypaa.mouse notifyConnection true    # toast when the mouse connects
 ```
 
+The popup saves two more for you: `customColour` (your own colour) and
+`lightingMode` (`theme` while Theme is on). `omarchy-shell keypaa.mouse
+settings` shows what's in effect.
+
 Low-battery alerts come once per discharge, at your threshold and at 5%,
 from a background service (one for the whole shell, however many bars).
 Charging re-arms them. See one with `mouse notify-test low`.
 
-## What the udev rule grants
+## What setup changes on your system
 
+The `mouse` link in `~/.local/bin`, and one udev rule,
 `/etc/udev/rules.d/70-keypaa-mouse.rules`:
 
 ```
@@ -74,8 +97,17 @@ the seat, and only while they are logged in. It is the same reach as
 Solaar's rule. Without it, the battery still shows (the kernel provides it);
 the popup's details need it.
 
-The plugin only reads from the mouse so far: an allow-list of ten HID++
-getters, checked before anything is sent.
+## Other mice
+
+It finds any Logitech wireless mouse the kernel's `logitech-hidpp` driver
+sees, and asks it what it supports before offering anything. If yours works,
+or doesn't, open an issue with the output of:
+
+```bash
+mouse info --json
+```
+
+It leaves out serial numbers unless you pass `--serial`.
 
 ## Uninstall
 

@@ -1012,3 +1012,58 @@ The user wants it shorter and on demand.
 time, no estimate), tests, lifecycle and validate pass. **Not checked on the
 real popup**: the click with a live estimate (needs ~45 min unplugged); the
 user chose to ship first.
+
+### v0.9.0: public release (proposed)
+
+The repo is private. Checked before writing this (2026-12-15):
+- **Clean already**: MIT `LICENSE`; install, update, uninstall in README;
+  `omarchy plugin add <github url> --enable` documented; every version of
+  the fixture has the unit id zeroed and no serial; no home paths in any
+  commit.
+- **Public as soon as it flips**: all 13 commits carry the author's name
+  and Gmail address (normal on GitHub; see decision 1).
+- **Stale**: README screenshot (v0.6 popup), the repo description (still
+  says "report rate", which is blocked).
+
+**Scope**
+1. README for strangers:
+   - a fresh screenshot of the current popup (offscreen render, fake data)
+     and of the bar;
+   - what it does, in a short list (battery + alerts, live DPI, lighting
+     with Theme mode and your own colour, time left);
+   - **what it writes to your mouse**: DPI (gone at power-off), lighting
+     (kept; Default puts back the mouse's own), nothing to the onboard
+     profiles or flash; the Theme-mode follow write;
+   - **what setup changes on your system**: the `mouse` link in
+     `~/.local/bin`, and the udev rule (quoted: `uaccess` on Logitech
+     hidraw devices, for the logged-in user, like Solaar's);
+   - requirements: Omarchy, the kernel's `logitech-hidpp` driver, Python 3
+     (all stock on Omarchy);
+   - tested mice: G Pro Wireless only; other HID++ 2.0 mice may work
+     read-only; how to send `mouse info --json` in an issue.
+2. GitHub metadata (with `gh`): new description, topics (`omarchy`,
+   `omarchy-plugin`, `logitech`, `hidpp`, `quickshell`), homepage left
+   empty.
+3. A fresh-install check from GitHub after the flip: `omarchy plugin add
+   https://github.com/keypaa/omarchy-mouse --enable` in a throwaway HOME
+   (as tests/lifecycle.sh does), then remove.
+4. Release v0.9.0 as usual; the visibility flip happens between building
+   and that check (see decision 2).
+
+**Decisions for the user**
+1. Author email in history: keep it as is (simplest), or rewrite the 13
+   commits to a GitHub no-reply address before flipping (rewrites every
+   tag and release; force-push). Future commits can use the no-reply
+   address either way.
+2. Who flips it public: the user in GitHub's settings, or Claude with
+   `gh repo edit --visibility public` after an explicit yes.
+
+**Out of scope**: announcing it (Omarchy Discord, Reddit), other mice
+(v1.0).
+
+**Acceptance criteria**
+1. README reads correctly for someone who has never seen the project
+   (checked by the user), with current screenshots.
+2. The repo is public, with description and topics; the fresh install
+   from GitHub passes.
+3. All earlier tests and checks pass.
