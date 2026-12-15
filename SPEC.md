@@ -1117,3 +1117,33 @@ public repo. On that branch a wrong expected value in colour.test.js failed
 the run with the test named; the branch was deleted, not merged. (A first
 attempt failed on a syntax error from a stray comment instead; redone so
 the failure was a real assertion.)
+
+### v0.9.2: a "my mouse" issue form (proposed)
+
+v1.0 (other mice) needs reports from mice we don't have. A GitHub issue
+form makes each one arrive complete.
+
+**Scope**
+1. `.github/ISSUE_TEMPLATE/my-mouse.yml`, titled "My mouse", label
+   `other-mouse` (created with `gh label create`):
+   - mouse model (text, required);
+   - connection (dropdown: Lightspeed or Unifying receiver, Bolt receiver,
+     Bluetooth, USB cable);
+   - output of `mouse list --json` and `mouse info --json` (required,
+     shown as JSON), with a note that it holds no serial numbers unless
+     `--serial` is passed, so please don't add it;
+   - what works (checkboxes: battery in the bar, popup details, DPI,
+     lighting, low-battery alerts);
+   - what doesn't, or anything odd (text);
+   - `omarchy version` output (text).
+2. `.github/ISSUE_TEMPLATE/config.yml`: blank issues stay allowed (for
+   ordinary bugs and ideas).
+3. README "Other mice" links straight to the form.
+
+**Out of scope**: other templates, auto-labelling beyond the form's label.
+
+**Acceptance criteria**
+1. GitHub accepts the form (it shows on "New issue"; checked through the
+   API or the page, no test issue is opened).
+2. The README link opens it.
+3. CI passes.

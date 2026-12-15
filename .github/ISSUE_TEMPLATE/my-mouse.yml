@@ -1,0 +1,63 @@
+name: My mouse
+description: Tell us how the plugin does with your Logitech mouse (it's tested on the G Pro Wireless only).
+title: "My mouse: "
+labels: [other-mouse]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! Reports like this are how other mice get supported. Run the
+        commands below in a terminal and paste what they print.
+  - type: input
+    id: model
+    attributes:
+      label: Mouse model
+      placeholder: Logitech G305
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: How is it connected?
+      options:
+        - Lightspeed or Unifying receiver
+        - Bolt receiver
+        - Bluetooth
+        - USB cable
+    validations:
+      required: true
+  - type: textarea
+    id: list
+    attributes:
+      label: Output of `mouse list --json`
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: info
+    attributes:
+      label: Output of `mouse info --json`
+      description: It holds no serial numbers unless you pass `--serial`, so please don't add that.
+      render: json
+    validations:
+      required: true
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works?
+      options:
+        - label: Battery in the bar
+        - label: The popup, after Set up
+        - label: DPI
+        - label: Lighting
+        - label: Low-battery alerts
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What doesn't, or looks odd?
+      description: Error messages, wrong numbers, buttons that do nothing.
+  - type: input
+    id: omarchy
+    attributes:
+      label: Output of `omarchy version`
+      placeholder: 4.6.1-1

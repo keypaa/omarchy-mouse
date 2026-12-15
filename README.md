@@ -103,13 +103,10 @@ the popup's details need it.
 
 It finds any Logitech wireless mouse the kernel's `logitech-hidpp` driver
 sees, and asks it what it supports before offering anything. If yours works,
-or doesn't, open an issue with the output of:
-
-```bash
-mouse info --json
-```
-
-It leaves out serial numbers unless you pass `--serial`.
+or doesn't, please fill in a
+[**My mouse** report](https://github.com/keypaa/omarchy-mouse/issues/new?template=my-mouse.yml):
+it asks for the output of `mouse list --json` and `mouse info --json`, which
+leave out serial numbers unless you pass `--serial`.
 
 ## Uninstall
 
