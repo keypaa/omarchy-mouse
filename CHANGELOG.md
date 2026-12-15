@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.8.0 — 2026-12-15
+
+- Theme lighting: a Theme button with Omarchy's logo sets the logo to the
+  theme's accent, and the service keeps it in step on every theme change
+  (`lightingMode` = `theme` on the bar entry). Any other lighting choice
+  ends it. The theme-accent swatch is gone.
+- Battery time left: "14 h left" or "full in 40 min" in the popup and the
+  bar tooltip, from the last hours of readings (in memory only).
+
 ## v0.7.0 — 2026-12-15
 
 - Your own colour: a **+** after the swatches opens a picker (hue strip,

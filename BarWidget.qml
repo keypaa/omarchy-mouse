@@ -4,6 +4,7 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "Colour.js" as Colour
+import "Battery.js" as Estimate
 
 // The mouse's battery, read from the files the kernel's logitech-hidpp
 // driver keeps in /sys/class/power_supply/hidpp_battery_N/ (v0.0), and a
@@ -197,8 +198,10 @@ BarWidget {
   property string ledColour: ""
   property string ledError: ""
 
-  function requestLed(effect, colour) {
-    if (!root.live || ledProcess.running) return
+  // keepMode: a Theme-mode write; any other lighting choice leaves the mode.
+  function requestLed(effect, colour, keepMode) {
+    if (!root.live || ledProcess.running) return false
+    if (!keepMode && root.themeMode) root.saveSetting("lightingMode", "")
     root.ledError = ""
     if (colour !== "") root.ledColour = colour
     var cmd = ["python3", "-I", "-B", root.mouseBin, "led", "set", effect]
@@ -206,6 +209,7 @@ BarWidget {
     cmd.push("--json")
     ledProcess.command = cmd
     ledProcess.running = true
+    return true
   }
 
   function applyLed(output) {
@@ -224,13 +228,62 @@ BarWidget {
     var c = Colour.stored(hex)
     if (c === "" || !root.live) return
     root.savedColour = c
-    saveColourProcess.command = ["omarchy", "bar", "set", "keypaa.mouse", "customColour", c]
-    if (!saveColourProcess.running) saveColourProcess.running = true
+    root.saveSetting("customColour", c)
+  }
+
+  // v0.8: Theme mode. lightingMode "theme" on the bar entry; the service
+  // follows theme changes while it's set. savedMode covers the reload gap.
+  property string savedMode: "-"
+  readonly property bool themeMode: (root.savedMode !== "-" ? root.savedMode : String(root.setting("lightingMode", ""))) === "theme"
+
+  function chooseTheme() {
+    if (root.requestLed("fixed", root.hex(Commons.Color.accent), true)) root.saveSetting("lightingMode", "theme")
+  }
+
+  function hex(c) {
+    function h(x) { var s = Math.round(x * 255).toString(16); return s.length < 2 ? "0" + s : s }
+    return "#" + h(c.r) + h(c.g) + h(c.b)
+  }
+
+  // Settings writes, one at a time, in order (omarchy bar set, no shell).
+  property var settingQueue: []
+  function saveSetting(key, value) {
+    if (!root.live) return
+    if (key === "lightingMode") root.savedMode = value
+    root.settingQueue = root.settingQueue.concat([["omarchy", "bar", "set", "keypaa.mouse", key, value]])
+    root.nextSetting()
+  }
+  function nextSetting() {
+    if (settingProcess.running || root.settingQueue.length === 0) return
+    settingProcess.command = root.settingQueue[0]
+    root.settingQueue = root.settingQueue.slice(1)
+    settingProcess.running = true
   }
 
   Process {
-    id: saveColourProcess
+    id: settingProcess
     running: false
+    onExited: root.nextSetting()
+  }
+
+  // v0.8: battery time left, from readings kept in memory (6 h at most).
+  property var batterySamples: []
+  readonly property var estimate: Estimate.estimate(root.batterySamples)
+  readonly property string timeText: {
+    if (!root.estimate) return ""
+    var r = Estimate.rounded(root.estimate.minutes)
+    var amount = strings.t(r.unit === "h" ? "time.hours" : "time.minutes").arg(Commons.I18n.formatNumber(r.value))
+    return strings.t(root.estimate.kind === "full" ? "time.full" : "time.left").arg(amount)
+  }
+
+  Connections {
+    target: battery
+    function onRefreshed() {
+      if (!root.live) return
+      root.batterySamples = Estimate.add(root.batterySamples, {
+        at: Date.now(), capacity: battery.capacity, status: battery.batteryStatus, present: battery.present
+      })
+    }
   }
 
   // hyprpicker's overlay takes the pointer, so the popup closes; it opens
@@ -406,6 +459,7 @@ BarWidget {
           .arg(Commons.I18n.formatNumber(root.capacity))
           .arg(root.statusText())
           .arg(Commons.I18n.formatNumber(root.voltage, 2))
+        + (root.timeText !== "" ? "\n" + strings.t("tooltip.time").arg(root.timeText) : "")
     onPressed: function(mouseButton) {
       battery.refresh(true)
       if (mouseButton === Qt.RightButton) {
@@ -453,6 +507,9 @@ BarWidget {
       eyedropperBusy: eyedropperProcess.running
       onCustomColourSaved: function(colour) { root.saveColour(colour) }
       onEyedropperRequested: root.runEyedropper()
+      themeMode: root.themeMode
+      onThemeRequested: root.chooseTheme()
+      timeText: root.timeText
       ledNow: root.ledNow
       ledColour: root.ledColour
       onLedRequested: function(effect, colour) { root.requestLed(effect, colour) }

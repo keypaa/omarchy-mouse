@@ -13,6 +13,9 @@ The popup keeps to what you change day to day. The rest is a command away:
 
 DPI changes are live: they last until the mouse powers off, and the
 mouse's own DPI button still switches between the levels saved on it.
+The **Theme** button (Omarchy's logo) gives the logo your theme's accent and
+keeps it in step when you switch themes; any other lighting choice ends that.
+The battery shows an estimate of the time left once it has 30 minutes of data.
 The **+** after the colours opens a picker for your own colour (strips, a hex
 field, or an eyedropper for any colour on screen); the popup remembers it.
 Lighting changes stay through power-off on the G Pro; **Default** in the

@@ -35,6 +35,11 @@ Column {
   // v0.7: your own colour. The widget saves it, and runs the eyedropper.
   signal customColourSaved(string colour)
   signal eyedropperRequested()
+  // v0.8: Theme mode (the widget saves it; the service follows the theme).
+  property bool themeMode: false
+  signal themeRequested()
+  // v0.8: "14 h left", "full in 40 min", or "".
+  property string timeText: ""
 
   // Lighting (v0.4). ledNow is what this session set ({effect, colour}),
   // since the mouse doesn't report its live effect.
@@ -49,20 +54,24 @@ Column {
   }
   readonly property string accentHex: root.hex(Commons.Color.accent)
   readonly property string colourShown: root.ledColour !== "" ? root.ledColour : root.accentHex
-  readonly property var swatches: [root.accentHex, "#ff0000", "#ff8000", "#00ff00", "#0080ff", "#ffffff"]
-  readonly property var swatchKeys: ["led.colour.accent", "led.colour.red", "led.colour.orange", "led.colour.green", "led.colour.blue", "led.colour.white"]
+  // v0.8: the theme's accent left the swatches for the Theme button.
+  readonly property var swatches: ["#ff0000", "#ff8000", "#00ff00", "#0080ff", "#ffffff"]
+  readonly property var swatchKeys: ["led.colour.red", "led.colour.orange", "led.colour.green", "led.colour.blue", "led.colour.white"]
   // v0.6: icon buttons, only those this zone can do.
   readonly property var ledButtons: {
     var all = [
       { effect: "default", icon: "\u{F099B}" },  // md-restore
       { effect: "off", icon: "\u{F0E50}" },      // md-lightbulb_off_outline
+      { effect: "theme", icon: "\ue900", font: "omarchy" },  // Omarchy's logo, as its menu button
       { effect: "fixed", icon: "\u{F03D8}" },    // md-palette
       { effect: "breathe", icon: "\u{F1853}" },  // md-circle_opacity
       { effect: "cycle", icon: "\u{F04E6}" }     // md-sync
     ]
     var out = []
     for (var i = 0; i < all.length; i++) {
-      var ok = all[i].effect === "default" ? (root.ledZone !== null && !!root.ledZone.powerOn) : root.hasEffect(all[i].effect)
+      var e = all[i].effect
+      var ok = e === "default" ? (root.ledZone !== null && !!root.ledZone.powerOn)
+        : e === "theme" ? root.hasEffect("fixed") : root.hasEffect(e)
       if (ok) out.push(all[i])
     }
     return out
@@ -205,6 +214,7 @@ Column {
       wrapMode: Text.NoWrap
       opacity: 0.8
       text: root.batteryGlyph + " " + strings.t("card.percent").arg(Commons.I18n.formatNumber(root.batteryPercent))
+        + (root.timeText !== "" ? " · " + root.timeText : "")
     }
   }
 
@@ -325,12 +335,21 @@ Column {
   Header {
     visible: root.infoState === "ok" && root.ledZone !== null
     label: strings.t("led.title")
-    value: root.ledNow === null ? "" : root.ledNow["default"] ? strings.t("led.default") : strings.t(root.ledKey(root.ledNow.effect))
+    value: root.themeMode ? strings.t("led.theme") : root.ledNow === null ? "" : root.ledNow["default"] ? strings.t("led.default") : strings.t(root.ledKey(root.ledNow.effect))
   }
 
   Row {
     visible: root.infoState === "ok" && root.ledZone !== null
     spacing: Style.space(4)
+
+    // Sets the height for all six: Omarchy's font has shorter line metrics,
+    // so the Theme button would otherwise come out lower than the rest.
+    Button {
+      id: ledRef
+      visible: false
+      iconText: "\u{F04E6}"
+      bordered: true
+    }
 
     Repeater {
       model: root.ledButtons
@@ -339,13 +358,18 @@ Column {
         width: (root.width - (root.ledButtons.length - 1) * Style.space(4)) / root.ledButtons.length
         horizontalPadding: 0
         iconText: modelData.icon
-        selected: root.ledNow !== null && (modelData.effect === "default" ? !!root.ledNow["default"]
-                                                                          : (!root.ledNow["default"] && root.ledNow.effect === modelData.effect))
+        fontFamily: modelData.font ? modelData.font : Style.font.family
+        iconSize: modelData.font ? Style.font.icon - Style.space(2) : Style.font.icon
+        height: ledRef.implicitHeight
+        selected: modelData.effect === "theme" ? root.themeMode
+          : !root.themeMode && root.ledNow !== null && (modelData.effect === "default" ? !!root.ledNow["default"]
+                                                                                       : (!root.ledNow["default"] && root.ledNow.effect === modelData.effect))
         bordered: true
         enabled: !root.ledBusy
         foreground: root.foreground
         tooltipText: strings.t("led.tip." + modelData.effect)
-        onClicked: root.ledRequested(modelData.effect, modelData.effect === "fixed" || modelData.effect === "breathe" ? root.colourShown : "")
+        onClicked: modelData.effect === "theme" ? root.themeRequested()
+          : root.ledRequested(modelData.effect, modelData.effect === "fixed" || modelData.effect === "breathe" ? root.colourShown : "")
       }
     }
   }
@@ -387,7 +411,7 @@ Column {
         required property var modelData
         required property int index
         color: modelData
-        chosen: modelData === root.colourShown
+        chosen: !root.themeMode && modelData === root.colourShown
         tip: strings.t(root.swatchKeys[index])
         onPicked: root.pickColour(modelData)
       }
@@ -396,7 +420,7 @@ Column {
     Dot {
       visible: root.customColour !== ""
       color: root.customColour !== "" ? root.customColour : "transparent"
-      chosen: root.customColour === root.colourShown
+      chosen: !root.themeMode && root.customColour === root.colourShown
       tip: strings.t("led.colour.own").arg(root.customColour)
       onPicked: root.pickColour(root.customColour)
     }

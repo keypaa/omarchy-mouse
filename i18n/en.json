@@ -47,7 +47,6 @@
   "led.tip.fixed": "Colour: one steady colour, picked below",
   "led.tip.breathe": "Breathe: fades the colour in and out",
   "led.tip.cycle": "Cycle: slowly goes through every colour",
-  "led.colour.accent": "Your theme's accent",
   "led.colour.red": "Red",
   "led.colour.orange": "Orange",
   "led.colour.green": "Green",
@@ -58,5 +57,12 @@
   "led.picker.eyedropper": "Pick a colour on screen",
   "led.picker.set": "Set",
   "led.picker.setTip": "Set %1 on the logo",
-  "led.picker.bad": "Type a colour like #c050ff or #f80"
+  "led.picker.bad": "Type a colour like #c050ff or #f80",
+  "led.theme": "Theme",
+  "led.tip.theme": "Theme: your theme's accent, following theme changes",
+  "time.left": "%1 left",
+  "time.full": "full in %1",
+  "time.hours": "%1 h",
+  "time.minutes": "%1 min",
+  "tooltip.time": "Estimate: %1"
 }

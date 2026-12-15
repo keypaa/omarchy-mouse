@@ -61,7 +61,10 @@ by `mouse setup`. Every command takes `--json`.
 - Notifications come from the plugin's service (`Service.qml`, one per
   shell). Settings, on the bar entry: `lowThreshold` (15), `notifyLow`
   (true), `notifyConnection` (false), `customColour` ("", the popup's
-  own colour, `#rrggbb`; the popup saves it on Set), set with `omarchy bar set
+  own colour, `#rrggbb`; the popup saves it on Set), `lightingMode`
+  ("" or `theme`: the service sets the logo to the theme's accent on each
+  theme change; the popup's Theme button sets it, any other lighting choice
+  clears it), set with `omarchy bar set
   keypaa.mouse <key> <value>`; only when the user asks. Read the values
   in effect with `omarchy-shell keypaa.mouse settings` (JSON). The popup
   no longer shows alerts, firmware or features: answer those from this

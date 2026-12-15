@@ -4,11 +4,14 @@ import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 import "Alerts.js" as Alerts
+import "Follow.js" as Follow
 
 // The plugin's service (v0.5): one for the whole shell, however many bars,
 // so each event notifies once. It reads the battery like the widget does
-// and announces what Alerts.js decides. Reads sysfs and shell.json only;
-// it never talks to the mouse.
+// and announces what Alerts.js decides. Reads sysfs and shell.json.
+// v0.8: while the user has chosen Theme lighting (lightingMode "theme"),
+// it sends the logo the theme's accent when the theme changes, and only
+// then (Follow.js). That is its one write to the mouse.
 Item {
   id: root
   visible: false
@@ -17,7 +20,7 @@ Item {
 
   // Settings live on the widget's bar entry (omarchy bar set keypaa.mouse
   // <key> <value>); read here, never written. Defaults when it isn't on a bar.
-  property var settings: ({ threshold: 15, notifyLow: true, notifyConnection: false })
+  property var settings: ({ threshold: 15, notifyLow: true, notifyConnection: false, lightingMode: "" })
 
   FileView {
     id: shellJson
@@ -51,8 +54,10 @@ Item {
     root.settings = {
       threshold: isNaN(t) ? 15 : t,
       notifyLow: flag(entry ? entry.notifyLow : undefined, true),
-      notifyConnection: flag(entry ? entry.notifyConnection : undefined, false)
+      notifyConnection: flag(entry ? entry.notifyConnection : undefined, false),
+      lightingMode: entry && entry.lightingMode === "theme" ? "theme" : ""
     }
+    root.follow()
   }
 
   PersistentProperties {
@@ -67,7 +72,7 @@ Item {
     id: battery
     // Look more often only when a connection change must be timed.
     interval: root.settings.notifyConnection ? 10000 : 60000
-    onRefreshed: root.decide()
+    onRefreshed: { root.decide(); root.follow() }
   }
 
   function decide() {
@@ -83,6 +88,63 @@ Item {
     })
     persisted.state = JSON.stringify(result.state)
     for (var i = 0; i < result.events.length; i++) root.announce(result.events[i])
+  }
+
+  // Theme mode (v0.8) --------------------------------------------------------
+  function localPath(relative) {
+    return decodeURIComponent(Qt.resolvedUrl(relative).toString().replace(/^file:\/\//, ""))
+  }
+  readonly property string mouseBin: localPath("bin/mouse")
+
+  function hex(c) {
+    function h(x) { var s = Math.round(x * 255).toString(16); return s.length < 2 ? "0" + s : s }
+    return "#" + h(c.r) + h(c.g) + h(c.b)
+  }
+  readonly property string accent: root.hex(Commons.Color.accent)
+
+  PersistentProperties {
+    id: followSaved
+    reloadableId: "keypaa.mouse.follow"
+    property string state: ""
+  }
+
+  // A theme switch can pass through more than one accent; wait for it to settle.
+  onAccentChanged: followSettle.restart()
+  Timer {
+    id: followSettle
+    interval: 1500
+    onTriggered: root.follow()
+  }
+
+  function follow() {
+    if (followSettle.running || followProcess.running) return
+    var state = null
+    try { state = followSaved.state ? JSON.parse(followSaved.state) : null } catch (e) { state = null }
+    if (!state) state = Follow.initialState(root.accent)   // a fresh start is not a change
+    var r = Follow.step(state, { mode: root.settings.lightingMode, accent: root.accent, present: battery.present })
+    followSaved.state = JSON.stringify(r.state)
+    if (r.write === "") return
+    followProcess.colour = r.write
+    followProcess.command = ["python3", "-I", "-B", root.mouseBin, "led", "set", "fixed", r.write, "--json"]
+    followProcess.running = true
+  }
+
+  Process {
+    id: followProcess
+    property string colour: ""
+    running: false
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        var ok = false
+        try { var d = JSON.parse(text); ok = d && d.effect !== undefined && d.error === undefined } catch (e) { ok = false }
+        if (!ok) {
+          var state = null
+          try { state = JSON.parse(followSaved.state) } catch (e2) { state = Follow.initialState(root.accent) }
+          followSaved.state = JSON.stringify(Follow.failed(state, followProcess.colour))
+        }
+      }
+    }
   }
 
   // Decided from the sleep check (SPEC §4 v0.5, step 1).

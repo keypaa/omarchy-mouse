@@ -913,3 +913,69 @@ picker the next time the popup opens (checked during the build).
 as expected and it reopens with the picked colour. The user checked all five
 steps on the real mouse. Tests (Colour.js under Node), state renders,
 lifecycle and validate pass.
+
+### v0.8.0: Theme mode and battery time left
+
+Mockup: board "Mouse popup mockups", row "v0.8: theme and time left".
+
+**Scope: Theme mode**
+1. A sixth lighting button, **Theme**, between Off and Colour, showing
+   Omarchy's logo (`U+E900` in the installed `omarchy` font, as the
+   Omarchy menu button uses). Tooltip: "Theme: your theme's accent,
+   following theme changes". The header says "Theme" while it's on.
+2. Clicking it sets a steady colour (fixed) in the theme's accent now, and
+   saves `lightingMode` = `theme` on the bar entry (`omarchy bar set`).
+   Any other lighting choice (Default, Off, Colour, Breathe, Cycle, a
+   swatch, your colour, Set) clears it (`lightingMode` = `""`), in the
+   same click.
+3. The theme-accent swatch is removed: the swatches are the five fixed
+   colours, your colour, then +.
+4. While `lightingMode` is `theme`, the **service** sends one
+   `mouse led set fixed <accent>` each time the theme's accent changes.
+   Nothing else triggers it: not shell start, not a timer. If the mouse
+   is unreachable at that moment, it sends once when the mouse is next
+   seen (same battery entry the alerts use); a newer change replaces
+   an older one still waiting. This is the plugin's only write without a
+   click, and it only happens after you chose Theme; Default still puts
+   back the mouse's own effect, and clears the mode.
+5. `mouse led` stays unchanged; README and SKILL.md describe the mode and
+   the setting.
+
+**Scope: battery time left**
+6. The bar widget keeps the last 6 h of battery readings in memory
+   (capacity, status, time; lost on shell restart, nothing written to
+   disk).
+7. An estimate (pure `Battery.js`, Node-tested):
+   - discharging: drain rate over the current unplugged run, ignoring the
+     first 15 min after unplugging (the % reads high right after a charge),
+     once it spans ≥ 30 min and ≥ 3 points; time left = % / rate;
+   - charging: the same on the rise, to 100%;
+   - nothing when that's not met, or over 99 h.
+   Wording: "14 h left", "50 min left", "full in 40 min".
+8. Shown in the popup's title line after the % ("62% · 14 h left") and as
+   a line in the bar tooltip. The title name elides first if space runs
+   out.
+
+**Out of scope**: other effects following the theme (Breathe in theme
+colours), a saved battery history, notifications based on time left.
+
+**Acceptance criteria**
+1. Renders without QML warnings: Theme selected; no estimate; discharging
+   and charging estimates.
+2. Node tests: estimates for steady drain, charging, too little data, the
+   post-charge 15 min, a status flip resetting the run, the 99 h cap; and
+   theme-follow decisions (mode off → nothing; change → one write; mouse
+   away → one write on return; two changes while away → only the latest).
+3. On the real mouse (user): Theme lights the logo in the accent;
+   `omarchy theme set <other>` changes it within a few seconds; picking
+   Colour then switching themes leaves the logo alone; the time left
+   appears after about 30 min unplugged.
+4. All earlier tests and checks pass.
+
+**Result (2026-12-15)**: built as specified. The user checked Theme mode
+following theme switches on the real mouse. After their check, the six
+lighting buttons were given one height (Omarchy's font has shorter line
+metrics) and the logo drawn 2 px smaller. **Not checked on the real
+mouse**: the time-left estimate (needs ~45 min unplugged); the user chose to
+ship without it. It is covered by Node tests and only reads the battery.
+Tests, state renders, lifecycle and validate pass.
