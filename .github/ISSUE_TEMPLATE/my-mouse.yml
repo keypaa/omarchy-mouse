@@ -29,14 +29,14 @@ body:
   - type: textarea
     id: list
     attributes:
-      label: Output of `mouse list --json`
+      label: Output of mouse list --json
       render: json
     validations:
       required: true
   - type: textarea
     id: info
     attributes:
-      label: Output of `mouse info --json`
+      label: Output of mouse info --json
       description: It holds no serial numbers unless you pass `--serial`, so please don't add that.
       render: json
     validations:
@@ -59,5 +59,5 @@ body:
   - type: input
     id: omarchy
     attributes:
-      label: Output of `omarchy version`
+      label: Output of omarchy version
       placeholder: 4.6.1-1

@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.9.2 — 2026-12-15
+
+- A **My mouse** issue form for reports from other mice: model, connection,
+  `mouse list --json` and `mouse info --json`, what works and what doesn't,
+  Omarchy version; labelled `other-mouse`. The README links to it.
+
 ## v0.9.1 — 2026-12-15
 
 - GitHub runs the unit tests (Python 3.13, Node 22) on every push to master

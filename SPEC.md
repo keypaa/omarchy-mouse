@@ -1118,7 +1118,7 @@ the run with the test named; the branch was deleted, not merged. (A first
 attempt failed on a syntax error from a stray comment instead; redone so
 the failure was a real assertion.)
 
-### v0.9.2: a "my mouse" issue form (proposed)
+### v0.9.2: a "my mouse" issue form
 
 v1.0 (other mice) needs reports from mice we don't have. A GitHub issue
 form makes each one arrive complete.
@@ -1147,3 +1147,11 @@ form makes each one arrive complete.
    API or the page, no test issue is opened).
 2. The README link opens it.
 3. CI passes.
+
+**Result (2026-12-15)**: GitHub renders the form's preview on its file page
+with every field, the required marks and the label, and no error banner;
+no test issue was opened. The API's template list only shows Markdown
+templates, and "New issue" asks signed-out visitors to sign in, so the
+file page was the public check. Field titles show Markdown as typed, so
+their backticks were dropped. The README link points at
+`issues/new?template=my-mouse.yml`.
