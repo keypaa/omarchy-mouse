@@ -1,0 +1,473 @@
+{
+"note": "Battery readings from a G Pro Wireless, 2026-12-16 (SPEC \u00a74 v0.9.4): times shifted to start at 0; battery values only.",
+"readings": [
+{
+"at": 0,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 602142,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 1202142,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 1802142,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 7054152,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 7664151,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 8266639,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 8866643,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 9466644,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 17404728,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 17424718,
+"capacity": 92,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 17965204,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 18355216,
+"capacity": 92,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 18715220,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 19205221,
+"capacity": 91,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 19565223,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 19615223,
+"capacity": 91,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 20035225,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 20635226,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 20915226,
+"capacity": 92,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 21395227,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 21505228,
+"capacity": 91,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 22105229,
+"capacity": 91,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 22705229,
+"capacity": 91,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 23305229,
+"capacity": 91,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 23905229,
+"capacity": 91,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 24505229,
+"capacity": 91,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 25105229,
+"capacity": 91,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 25705229,
+"capacity": 91,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 26305229,
+"capacity": 91,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 26365229,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 26515229,
+"capacity": 91,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 27115230,
+"capacity": 91,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 27715230,
+"capacity": 91,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 28075230,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 28665231,
+"capacity": 91,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 29265234,
+"capacity": 91,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 29865234,
+"capacity": 91,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 30525230,
+"capacity": 91,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 31125230,
+"capacity": 91,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 31725230,
+"capacity": 91,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 32325230,
+"capacity": 91,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 32505230,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 32565231,
+"capacity": 90,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 33165233,
+"capacity": 90,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 33765233,
+"capacity": 90,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 34424619,
+"capacity": 90,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 34664620,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 34834621,
+"capacity": 89,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 35434622,
+"capacity": 89,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 36034622,
+"capacity": 89,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 36634622,
+"capacity": 89,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 36814623,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 37414625,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 38014625,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 38614625,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 39214625,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 39444624,
+"capacity": 89,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 39804624,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 40404626,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 40434626,
+"capacity": 89,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 41034627,
+"capacity": 89,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 41694627,
+"capacity": 89,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 42354628,
+"capacity": 89,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 43014627,
+"capacity": 89,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 43614627,
+"capacity": 89,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 44214627,
+"capacity": 89,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 44874627,
+"capacity": 89,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 45474627,
+"capacity": 89,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 46074627,
+"capacity": 89,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 46674627,
+"capacity": 89,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 46914627,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 46944628,
+"capacity": 85,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 47544630,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 47854630,
+"capacity": 86,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 48274631,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 48334633,
+"capacity": 85,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 48934633,
+"capacity": 85,
+"status": "Discharging",
+"present": true
+}
+]
+}

@@ -90,6 +90,34 @@ const tests = {
     assert.deepStrictEqual(B.rounded(47 * 60), { unit: "h", value: 47 })
     assert.deepStrictEqual(B.rounded(94 * 60), { unit: "d", value: 4 })
   },
+  "absences don't end a run, and time away isn't counted": () => {
+    // 1 point per 40 min of use, with a 2 h absence in the middle
+    const rows = [...every(0, 40, 5, t => 90 - Math.floor(t / 40))]
+    let s = run(rows)
+    s = B.record(s, { at: 45 * MIN, capacity: -1, status: "", present: false })
+    s = run(every(165, 205, 5, t => 89 - Math.floor((t - 165) / 40)), true, s)
+    const e = B.estimate(s)
+    assert.ok(e, "expected an estimate across the absence")
+    // ~85 min of use, 2 points: about 0.024/min -> ~3700 min, not stretched by the 2 h away
+    assert.ok(e.minutes > 2500 && e.minutes < 5500, String(e.minutes))
+  },
+  "a rise across an absence starts a new run": () => {
+    let s = run(every(0, 70, 5, t => 80 - Math.floor(t / 30)))
+    s = B.record(s, { at: 75 * MIN, capacity: -1, status: "", present: false })
+    s = run(every(200, 230, 5, () => 95), true, s)   // charged elsewhere, back at 95
+    assert.strictEqual(B.estimate(s), null)          // the new run is only 30 min
+  },
+  "not here now: nothing": () => {
+    let s = run(every(0, 90, 5, t => 90 - Math.floor(t / 30)))
+    s = B.record(s, { at: 95 * MIN, capacity: -1, status: "", present: false })
+    assert.strictEqual(B.estimate(s), null)
+  },
+  "the user's readings of 2026-12-16 give an estimate": () => {
+    const fx = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "readings-2026-12-16.json"), "utf8"))
+    const e = B.estimate(B.load(fx.readings))
+    assert.ok(e && e.kind === "left", JSON.stringify(e))
+    assert.ok(e.minutes > 90 * 60 && e.minutes < 130 * 60, String(e.minutes))
+  },
   "follow: mode off never writes": () => {
     let s = F.initialState("#111111")
     let r = F.step(s, { mode: "", accent: "#222222", present: true })

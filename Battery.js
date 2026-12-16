@@ -65,14 +65,37 @@ function slope(points) {
   return d === 0 ? 0 : (n * sxy - sx * sy) / d
 }
 
-// { kind: "left" | "full", minutes } or null.
-function estimate(samples) {
+// The readings while the mouse was there, on a clock that leaves out the
+// time it was away (v0.9.4: it sleeps or is switched off every so often).
+// An absence counts as 1 minute; `gapBefore` marks the reading after one.
+var AWAY_MS = 60 * 1000
+function present(samples) {
+  var out = [], shift = 0, prev = null, away = false
+  for (var i = 0; i < samples.length; i++) {
+    var s = samples[i]
+    if (mode(s) === "absent") { away = true; continue }
+    if (prev && away) shift += Math.max(0, s.at - prev.at - AWAY_MS)
+    out.push({ at: s.at - shift, capacity: s.capacity, status: s.status, present: true, gapBefore: !!(prev && away) })
+    away = false
+    prev = s
+  }
+  return out
+}
+
+// { kind: "left" | "full", minutes } or null. Minutes are of use: time
+// away isn't counted.
+function estimate(all) {
+  if (!all.length || mode(all[all.length - 1]) === "absent") return null   // not here now
+  var samples = present(all)
   if (!samples.length) return null
   var last = samples[samples.length - 1]
   var m = mode(last)
   if (m !== "charging" && m !== "discharging") return null
+  // The current run: back to another mode, or a rise across an absence
+  // (it charged somewhere while away).
   var start = samples.length - 1
-  while (start > 0 && mode(samples[start - 1]) === m) start--
+  while (start > 0 && mode(samples[start - 1]) === m
+         && !(samples[start].gapBefore && samples[start].capacity - samples[start - 1].capacity > 1)) start--
   var from = start
   // Settle only after a real unplug, not after a restart or a wake-up.
   var before = start > 0 ? mode(samples[start - 1]) : ""
@@ -98,4 +121,4 @@ function rounded(minutes) {
   return { unit: "d", value: Math.round(minutes / 1440) }
 }
 
-if (typeof module !== "undefined") module.exports = { load: load, record: record, estimate: estimate, rounded: rounded, mode: mode, slope: slope }
+if (typeof module !== "undefined") module.exports = { load: load, record: record, estimate: estimate, rounded: rounded, mode: mode, slope: slope, present: present }

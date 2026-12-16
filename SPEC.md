@@ -1213,3 +1213,38 @@ more steps arrive. The widget also re-reads the file on each battery check,
 since watching a file that doesn't exist yet may never fire. **Not checked
 on the real mouse**: a time appearing (criterion 3); the user chose to ship
 first. Tests, CI, renders, lifecycle and validate pass.
+
+### v0.9.4: the mouse sleeping doesn't reset the time left
+
+v0.9.3 still showed nothing on the user's G Pro after 91% → 85% (2026-12-16).
+The readings file shows why: the mouse is reported away (`present: false`)
+every 30–60 min, likely its deep sleep or being switched off, and every
+absence ended the run, so no run reached the hour it needs.
+
+**Scope**
+1. An absence doesn't end a run: readings before and after it count as one
+   run if the mode (discharging, charging) is the same on both sides and
+   the % didn't rise by more than 1 across it (a rise means it charged
+   somewhere).
+2. Time away doesn't count: the estimate works in time the mouse was
+   present, so it reads as time of use ("5d" of use). An absence counts as
+   1 minute.
+3. A status change (plugging in, Full) still starts a new run; the 15-min
+   settle after an unplug stays.
+
+**Out of scope**: telling sleep from power-off.
+
+**Acceptance criteria**
+1. Node tests: a run across absences keeps going; time away is left out; a
+   rise across an absence starts a new run; and the user's own readings of
+   2026-12-16 (times shifted to start at 0, battery values only) give an
+   estimate (about 111 h).
+2. On the user's mouse: the popup shows a time at once after the reload
+   (its readings are already in the file).
+3. All earlier tests, CI and checks pass.
+
+**Result (2026-12-16)**: built as specified. The user's readings give 6658
+minutes of use, shown as "5d"; the user confirmed the click shows it on the
+real popup. This also closes the open checks of v0.8.0, v0.8.1 and v0.9.3
+(a time seen on the real mouse). 22 estimate tests, CI, renders and
+validate pass.

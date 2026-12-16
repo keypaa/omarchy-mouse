@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.9.4 — 2026-12-16
+
+- The time left survives the mouse going away: a run carries on across
+  its sleeps and switch-offs, and time away isn't counted, so it reads as
+  time of use. Plugging in, or a rise in % while away, still starts over.
+- A test fixture of real readings (times shifted to 0, battery values only)
+  where v0.9.3 showed nothing.
+
 ## v0.9.3 — 2026-12-15
 
 - The time left now shows up on a slow-draining mouse: it needs a 1-point
