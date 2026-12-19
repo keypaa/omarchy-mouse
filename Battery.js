@@ -6,7 +6,7 @@
 //
 //   reading { at, capacity, status, present }   at = ms since epoch
 
-var KEEP_MS = 24 * 3600 * 1000
+var KEEP_MS = 14 * 24 * 3600 * 1000   // v0.9.5: enough for a long-run rate
 var EVERY_MS = 10 * 60 * 1000       // a reading at least this often
 var SETTLE_MS = 15 * 60 * 1000      // % reads high just after a charge
 var MAX_MINUTES = 14 * 24 * 60
@@ -82,6 +82,45 @@ function present(samples) {
   return out
 }
 
+// The runs in present-clock readings: stretches of one mode (charging or
+// discharging), ended by another mode or a rise across an absence (it
+// charged somewhere while away). Each is { mode, from, to } as indexes,
+// `from` past the 15-min settle when the run follows a real unplug.
+function runs(samples) {
+  var out = [], start = 0
+  for (var i = 1; i <= samples.length; i++) {
+    var ends = i === samples.length || mode(samples[i]) !== mode(samples[start])
+      || (samples[i].gapBefore && samples[i].capacity - samples[i - 1].capacity > 1)
+    if (!ends) continue
+    var m = mode(samples[start])
+    if (m === "charging" || m === "discharging") {
+      var from = start
+      var before = start > 0 ? mode(samples[start - 1]) : ""
+      if (m === "discharging" && (before === "charging" || before === "full"))
+        while (from < i && samples[from].at - samples[start].at < SETTLE_MS) from++
+      if (from < i) out.push({ mode: m, from: from, to: i - 1 })
+    }
+    start = i
+  }
+  return out
+}
+
+// v0.9.5: the long-run drain, points per minute of use, over every
+// discharging run kept. The %'s bounces and the voltage curve's bends
+// average out over days. null until 4 h of use and 4 points.
+var LONG_MIN_MINUTES = 4 * 60
+var LONG_MIN_POINTS = 4
+function longRate(samples) {
+  var rs = runs(samples), points = 0, minutes = 0
+  for (var i = 0; i < rs.length; i++) {
+    if (rs[i].mode !== "discharging") continue
+    points += samples[rs[i].from].capacity - samples[rs[i].to].capacity
+    minutes += (samples[rs[i].to].at - samples[rs[i].from].at) / 60000
+  }
+  if (minutes < LONG_MIN_MINUTES || points < LONG_MIN_POINTS) return null
+  return points / minutes
+}
+
 // { kind: "left" | "full", minutes } or null. Minutes are of use: time
 // away isn't counted.
 function estimate(all) {
@@ -91,27 +130,38 @@ function estimate(all) {
   var last = samples[samples.length - 1]
   var m = mode(last)
   if (m !== "charging" && m !== "discharging") return null
-  // The current run: back to another mode, or a rise across an absence
-  // (it charged somewhere while away).
-  var start = samples.length - 1
-  while (start > 0 && mode(samples[start - 1]) === m
-         && !(samples[start].gapBefore && samples[start].capacity - samples[start - 1].capacity > 1)) start--
-  var from = start
-  // Settle only after a real unplug, not after a restart or a wake-up.
-  var before = start > 0 ? mode(samples[start - 1]) : ""
-  if (m === "discharging" && (before === "charging" || before === "full"))
-    while (from < samples.length && samples[from].at - samples[start].at < SETTLE_MS) from++
-  var run = samples.slice(from)
-  if (run.length < 2) return null
-  var span = last.at - run[0].at
-  var change = m === "discharging" ? run[0].capacity - last.capacity : last.capacity - run[0].capacity
-  if (span < NEED[m].spanMs || change < NEED[m].points) return null
-  var k = slope(run)
-  var perMinute = m === "discharging" ? -k : k
-  if (!(perMinute > 0)) return null
-  var minutes = m === "discharging" ? last.capacity / perMinute : (100 - last.capacity) / perMinute
+  var minutes = NaN
+  if (m === "discharging") {
+    // Only the long-run rate: the current run's fit swung too much (v0.9.5).
+    var long = longRate(samples)
+    if (!long) return null
+    minutes = last.capacity / long
+  } else {
+    // Charging: the current run's fit (short and steady).
+    var rs = runs(samples)
+    var r = rs.length ? rs[rs.length - 1] : null
+    if (!r || r.mode !== m || r.to !== samples.length - 1) return null
+    var run = samples.slice(r.from, r.to + 1)
+    if (run.length < 2) return null
+    var span = last.at - run[0].at
+    var change = m === "discharging" ? run[0].capacity - last.capacity : last.capacity - run[0].capacity
+    if (span < NEED[m].spanMs || change < NEED[m].points) return null
+    var k = slope(run)
+    var perMinute = m === "discharging" ? -k : k
+    if (!(perMinute > 0)) return null
+    minutes = m === "discharging" ? last.capacity / perMinute : (100 - last.capacity) / perMinute
+  }
   if (!(minutes > 0) || minutes > MAX_MINUTES) return null
   return { kind: m === "discharging" ? "left" : "full", minutes: Math.round(minutes) }
+}
+
+// v0.9.5: what a popup shows. It keeps `shown` unless `next` differs by
+// more than 15%, changes kind, or there was nothing; no estimate clears it.
+var STEADY = 0.15
+function steady(shown, next) {
+  if (!next) return null
+  if (!shown || shown.kind !== next.kind) return next
+  return Math.abs(next.minutes - shown.minutes) / shown.minutes > STEADY ? next : shown
 }
 
 // Rounded for reading: minutes in 5s under 90 min, hours under 48 h, days.
@@ -121,4 +171,4 @@ function rounded(minutes) {
   return { unit: "d", value: Math.round(minutes / 1440) }
 }
 
-if (typeof module !== "undefined") module.exports = { load: load, record: record, estimate: estimate, rounded: rounded, mode: mode, slope: slope, present: present }
+if (typeof module !== "undefined") module.exports = { load: load, record: record, estimate: estimate, rounded: rounded, mode: mode, slope: slope, present: present, runs: runs, longRate: longRate, steady: steady }

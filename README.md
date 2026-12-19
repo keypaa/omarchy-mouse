@@ -99,9 +99,9 @@ the seat, and only while they are logged in. It is the same reach as
 Solaar's rule. Without it, the battery still shows (the kernel provides it);
 the popup's details need it.
 
-The background service also keeps a day of battery readings (time, %,
+The background service also keeps 14 days of battery readings (time, %,
 charging or not) in `~/.local/state/omarchy-mouse/battery.json`, for the time
-left. It's a few KB; `mouse uninstall` leaves it, and it's safe to delete.
+left. It's under 100 KB; `mouse uninstall` leaves it, and it's safe to delete.
 
 ## Other mice
 

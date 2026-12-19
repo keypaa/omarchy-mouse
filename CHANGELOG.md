@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.9.5 — 2026-12-19
+
+- A steadier time left: while discharging it comes from your long-run
+  drain (every drop over 14 days ÷ the hours of use it took), once there
+  are 4 h of use and 4 points; nothing before that, instead of a guess.
+- The popup keeps the time it shows until a new estimate is more than 15%
+  off, so it doesn't flicker.
+- Readings are kept 14 days (under 100 KB). A second day of real readings
+  joins the test fixtures.
+
 ## v0.9.4 — 2026-12-16
 
 - The time left survives the mouse going away: a run carries on across

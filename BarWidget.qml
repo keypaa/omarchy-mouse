@@ -288,7 +288,9 @@ BarWidget {
     target: battery
     function onRefreshed() { if (root.live) readingsView.reload() }
   }
-  readonly property var estimate: Estimate.estimate(root.batterySamples)
+  // v0.9.5: what's shown only moves when a new estimate is >15% off.
+  property var estimate: null
+  onBatterySamplesChanged: root.estimate = Estimate.steady(root.estimate, Estimate.estimate(root.batterySamples))
   // v0.8.1: short, no sentence; the battery glyph says charging or not.
   readonly property string timeText: {
     if (!root.estimate) return ""

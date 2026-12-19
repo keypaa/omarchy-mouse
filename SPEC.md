@@ -1248,3 +1248,56 @@ minutes of use, shown as "5d"; the user confirmed the click shows it on the
 real popup. This also closes the open checks of v0.8.0, v0.8.1 and v0.9.3
 (a time seen on the real mouse). 22 estimate tests, CI, renders and
 validate pass.
+
+### v0.9.5: a steadier time left
+
+v0.9.4 shows a time, but it jumps: on 2026-12-19, over one day at about the
+same battery, it said 6d, 5d, 4d, 3d, 2d, 47h, 43h. Why, from the replayed
+readings: the mouse reports a voltage and the driver maps it to a whole %,
+which bounces (77 → 78 → 77 → 76 → 77) and steps where the voltage curve
+bends (76 → 73 → 70 in about an hour around 3.9 V); a straight line over a
+few hours of those steps swings with every one; and only 24 h are kept.
+
+**Scope**
+1. **Keep 14 days** of readings instead of 24 h (same file, same rules for
+   when one is recorded; about 100 KB at most).
+2. **Long-run rate for discharging**: over the kept readings, on the
+   present-only clock of v0.9.4, add up for every discharging run the
+   points it dropped and the minutes of use it lasted (each run's
+   15-min settle after an unplug left out). Rate = points ÷ minutes; time
+   left = current % ÷ rate. Used once there are ≥ 4 h of discharging use
+   and ≥ 4 points dropped in total (changed from 8 h / 5 points during the
+   build, with the user's OK: see the result).
+3. **Until then, nothing** while discharging: the current run's fit is
+   dropped for discharging, since its early guesses were the swings.
+   Charging keeps using the current run's fit (it's short and steady).
+4. **No flicker**: each popup keeps the minutes it shows and only takes a
+   new estimate when it differs by more than 15%, or the kind changes
+   (time left ↔ to full), or there was none. A pure `steady()` in
+   Battery.js, tested.
+5. Still the 14-day cap and the "50min / 14h / 4d" short forms; README
+   (state file size) and SKILL.md unchanged otherwise.
+
+**Out of scope**: reading the voltage directly, a per-mouse voltage curve.
+
+**Acceptance criteria**
+1. Node tests: the long-run rate over several days with a curve bend stays
+   put; fallback before 8 h / 5 points; settle left out per run; runs
+   across absences counted once; `steady()` holds within 15% and moves
+   past it; the user's readings of 2026-12-16 and 2026-12-18/19, in order
+   (times shifted, battery values only; no charge between), replayed with
+   `steady()` keep the shown value on 12-18/19 within a factor 1.5
+   (v0.9.4 on the same data: 6d → 43h, a factor 3.3).
+2. On the user's mouse: over a day of use the time doesn't swing back and
+   forth (checked by the user).
+3. All earlier tests, CI and checks pass.
+
+**Result (2026-12-19)**: built with two changes the user approved during
+the build, after replaying their readings: the long-run rate starts at 4 h
+of use and 4 points (8 h / 5 never started on their file, which v0.9.4 had
+cut to a day), and discharging shows nothing until then instead of the
+current run's fit. Replay of 12-16 then 12-18/19: the shown time stays
+within 1.35× (v0.9.4: 3.5×). On the user's mouse it gives 40h at 70%,
+matching their drain of about 1.8 points per hour of use. 22 estimate
+tests, renders, lifecycle and validate pass. **Not checked on the real
+mouse**: a day without swings (criterion 2); the user chose to ship first.

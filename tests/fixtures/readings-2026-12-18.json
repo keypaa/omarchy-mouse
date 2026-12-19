@@ -1,0 +1,455 @@
+{
+"note": "Battery readings from a G Pro Wireless, 2026-12-18/19 (SPEC \u00a74 v0.9.5): times shifted to start at 0; battery values only. No charge since the 2026-12-16 readings.",
+"readings": [
+{
+"at": 0,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 50407,
+"capacity": 79,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 410409,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 1010411,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 1090410,
+"capacity": 79,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 1690413,
+"capacity": 79,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 2350412,
+"capacity": 79,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 3010405,
+"capacity": 79,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 3610405,
+"capacity": 79,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 4210405,
+"capacity": 79,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 4810405,
+"capacity": 79,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 5410406,
+"capacity": 79,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 6070408,
+"capacity": 79,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 6490405,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 6920407,
+"capacity": 77,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 7340409,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 7730411,
+"capacity": 78,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 47267449,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 47867451,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 48467452,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 48767436,
+"capacity": 77,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 49367451,
+"capacity": 77,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 50027452,
+"capacity": 77,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 50627452,
+"capacity": 77,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 51287450,
+"capacity": 77,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 51929287,
+"capacity": 77,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 52529287,
+"capacity": 77,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 53189286,
+"capacity": 77,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 53789286,
+"capacity": 77,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 53909288,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 54509289,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 55109289,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 55709289,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 55959288,
+"capacity": 76,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 56619275,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 57219276,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 57819276,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 58419277,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 59019277,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 59629269,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 60229270,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 60829270,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 61429270,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 62029270,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 62629270,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 63229270,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 63829270,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 64429270,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 65039270,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 65639270,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 66029270,
+"capacity": 77,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 66689241,
+"capacity": 77,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 66809241,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 67069242,
+"capacity": 76,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 67729246,
+"capacity": 76,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 68329250,
+"capacity": 76,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 68989248,
+"capacity": 76,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 69589248,
+"capacity": 76,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 70189248,
+"capacity": 76,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 70849240,
+"capacity": 76,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 71449248,
+"capacity": 76,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 71749240,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 71809245,
+"capacity": 73,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 72409246,
+"capacity": 73,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 72589247,
+"capacity": 71,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 73471862,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 74166131,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 74166143,
+"capacity": 70,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 74440978,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 74500979,
+"capacity": 70,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 75100980,
+"capacity": 70,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 75760975,
+"capacity": 70,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 76180975,
+"capacity": -1,
+"status": "",
+"present": false
+},
+{
+"at": 76550976,
+"capacity": 70,
+"status": "Discharging",
+"present": true
+},
+{
+"at": 77150978,
+"capacity": 70,
+"status": "Discharging",
+"present": true
+}
+]
+}

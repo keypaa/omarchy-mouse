@@ -15,54 +15,70 @@ function run(rows, present = true, samples = []) {
 const every = (from, to, step, cap, st) => { const r = []; for (let t = from; t <= to; t += step) r.push([t, cap(t), st]); return r }
 
 const tests = {
-  "the G Pro case: 1 point in an hour is enough": () => {
-    const e = B.estimate(run(every(0, 60, 1, t => (t < 30 ? 95 : 94))))
+  "long-run rate: 4 h of use and 4 points": () => {
+    // 1 point per 40 min
+    const drain = t => 90 - Math.floor(t / 40)
+    assert.strictEqual(B.estimate(run(every(0, 200, 5, drain))), null)    // 3h20, 5 pts: too short
+    const e = B.estimate(run(every(0, 245, 5, drain)))
     assert.ok(e && e.kind === "left", JSON.stringify(e))
-    assert.ok(e.minutes > 3000 && e.minutes < 14 * 1440, String(e.minutes))   // days, not hidden
+    assert.ok(Math.abs(e.minutes - 84 * 40) < 400, String(e.minutes))       // ~84% at 1/40 per min
+    assert.strictEqual(B.estimate(run(every(0, 300, 5, t => 90 - Math.floor(t / 100)))), null)   // 3 pts
   },
-  "under an hour, or no drop: nothing": () => {
-    assert.strictEqual(B.estimate(run(every(0, 50, 1, t => (t < 25 ? 95 : 94)))), null)
-    assert.strictEqual(B.estimate(run(every(0, 120, 1, () => 94))), null)
-    assert.strictEqual(B.estimate([]), null)
+  "long-run rate stays put through a curve bend": () => {
+    // 1 point/h for 10 h, then 3 points fast (the voltage knee), then 1/h again
+    const rows = [...every(0, 600, 10, t => 90 - Math.floor(t / 60)),
+                  [620, 79], [640, 78], [660, 77], ...every(670, 790, 10, t => 77 - Math.floor((t - 670) / 60))]
+    // what the popup shows: through steady()
+    const shown = []
+    let s = [], held = null
+    rows.forEach(([t, c]) => { s = B.record(s, { at: t * MIN, capacity: c, status: "Discharging", present: true }); held = B.steady(held, B.estimate(s)); if (held) shown.push(held.minutes) })
+    assert.ok(Math.max(...shown) / Math.min(...shown) < 1.5, shown.join(","))
   },
-  "a least-squares fit, not first and last": () => {
-    // 1 point per 10 min, with a spurious +2 bump in the middle
-    const e = B.estimate(run(every(0, 120, 5, t => 80 - Math.floor(t / 10) + (t === 60 ? 2 : 0))))
-    assert.ok(Math.abs(e.minutes - 680) < 80, String(e.minutes))   // ~68% left at 0.1/min
-  },
-  "settle after a real unplug only": () => {
-    // charged to 100, unplugged: reads 100 then falls fast to 96 in 15 min, then 1 per 10 min
+  "the settle is left out per run": () => {
+    // charged, unplugged: 100 -> 96 in the first 15 min (fake), then 1 per 40 min for 5 h
     const rows = [[0, 99, "Charging"], [5, 100, "Full"],
                   ...every(10, 25, 1, t => 100 - Math.floor((t - 10) * 4 / 15)),
-                  ...every(26, 100, 1, t => 96 - Math.floor((t - 26) / 10))]
+                  ...every(26, 330, 5, t => 96 - Math.floor((t - 26) / 40))]
     const e = B.estimate(run(rows))
-    assert.ok(e && e.minutes > 700, JSON.stringify(e))   // ~89% at 0.1/min, not the fake fast start
+    assert.ok(e && e.minutes > 2800, JSON.stringify(e))   // ~89% at 1/40, not the fake fast start
   },
-  "no settle after a restart: the run starts at once": () => {
-    // first reading ever is already discharging (a shell restart): 61 min, 1 point
-    const e = B.estimate(run(every(0, 61, 1, t => (t < 40 ? 94 : 93))))
-    assert.ok(e, "expected an estimate")
+  "earlier runs count, across a charge": () => {
+    // yesterday: 3 h, 6 points; charged; today 1.5 h, 2 points: 4.5 h and 8 points in all
+    const rows = [...every(0, 180, 10, t => 80 - Math.floor(t / 30)), [190, 80, "Charging"], [230, 100, "Full"],
+                  ...every(300, 390, 10, t => 100 - Math.floor((t - 300) / 45))]
+    assert.ok(B.estimate(run(rows)), "expected an estimate from both runs")
   },
-  "a restart in the middle keeps the run (readings from the file)": () => {
-    const before = run(every(0, 40, 1, t => (t < 30 ? 95 : 94)))
+  "a restart in the middle keeps the history (readings from the file)": () => {
+    const before = run(every(0, 150, 5, t => 90 - Math.floor(t / 40)))
     const reloaded = B.load(JSON.parse(JSON.stringify(before)))
-    const after = run(every(45, 65, 1, () => 94), true, reloaded)
+    const after = run(every(155, 260, 5, t => 90 - Math.floor(t / 40)), true, reloaded)
     assert.ok(B.estimate(after), "estimate after a reload")
+  },
+  "steady: holds within 15%, moves past it": () => {
+    const a = { kind: "left", minutes: 2400 }
+    assert.strictEqual(B.steady(null, a), a)
+    assert.strictEqual(B.steady(a, { kind: "left", minutes: 2700 }), a)
+    const far = { kind: "left", minutes: 2000 }
+    assert.strictEqual(B.steady(a, far), far)
+    const full = { kind: "full", minutes: 2500 }
+    assert.strictEqual(B.steady(a, full), full)
+    assert.strictEqual(B.steady(a, null), null)
   },
   "load drops junk and sorts": () => {
     const l = B.load([{ at: 5, capacity: 50, status: "Discharging", present: true }, null, { at: "x" }, { at: 1, capacity: 51, status: "Discharging", present: 1 }, "nope"])
     assert.deepStrictEqual(l.map(s => s.at), [1, 5])
     assert.deepStrictEqual(B.load("nope"), [])
   },
-  "record: only news, or every 10 min; keeps 24 h": () => {
+  "record: only news, or every 10 min; keeps 14 days": () => {
     let s = run([[0, 90], [1, 90], [2, 90]])
     assert.strictEqual(s.length, 1)
     s = run([[10, 90]], true, s)
     assert.strictEqual(s.length, 2)
     s = run([[11, 89]], true, s)
     assert.strictEqual(s.length, 3)
-    const long = run(every(0, 30 * 60, 10, () => 90))
-    assert.ok(long[long.length - 1].at - long[0].at <= 24 * 60 * MIN)
+    const long = run(every(0, 20 * 1440, 10, () => 90))
+    assert.ok(long[long.length - 1].at - long[0].at <= 14 * 1440 * MIN)
+    assert.ok(long[long.length - 1].at - long[0].at > 13 * 1440 * MIN)
   },
   "charging: 15 min and 2 points": () => {
     assert.strictEqual(B.estimate(run(every(0, 10, 1, t => 50 + Math.floor(t / 2), "Charging"))), null)
@@ -91,15 +107,14 @@ const tests = {
     assert.deepStrictEqual(B.rounded(94 * 60), { unit: "d", value: 4 })
   },
   "absences don't end a run, and time away isn't counted": () => {
-    // 1 point per 40 min of use, with a 2 h absence in the middle
-    const rows = [...every(0, 40, 5, t => 90 - Math.floor(t / 40))]
-    let s = run(rows)
-    s = B.record(s, { at: 45 * MIN, capacity: -1, status: "", present: false })
-    s = run(every(165, 205, 5, t => 89 - Math.floor((t - 165) / 40)), true, s)
+    // 1 point per 40 min of use: 2.5 h, away 3 h, 2.5 h more
+    let s = run(every(0, 150, 5, t => 90 - Math.floor(t / 40)))
+    s = B.record(s, { at: 155 * MIN, capacity: -1, status: "", present: false })
+    s = run(every(335, 485, 5, t => 87 - Math.floor((t - 335) / 40)), true, s)
     const e = B.estimate(s)
     assert.ok(e, "expected an estimate across the absence")
-    // ~85 min of use, 2 points: about 0.024/min -> ~3700 min, not stretched by the 2 h away
-    assert.ok(e.minutes > 2500 && e.minutes < 5500, String(e.minutes))
+    // ~5 h of use, ~7 points: 1 per ~43 min -> ~3500 min; the 3 h away would make it ~5000
+    assert.ok(e.minutes > 2800 && e.minutes < 4300, String(e.minutes))
   },
   "a rise across an absence starts a new run": () => {
     let s = run(every(0, 70, 5, t => 80 - Math.floor(t / 30)))
@@ -112,11 +127,18 @@ const tests = {
     s = B.record(s, { at: 95 * MIN, capacity: -1, status: "", present: false })
     assert.strictEqual(B.estimate(s), null)
   },
-  "the user's readings of 2026-12-16 give an estimate": () => {
-    const fx = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "readings-2026-12-16.json"), "utf8"))
-    const e = B.estimate(B.load(fx.readings))
-    assert.ok(e && e.kind === "left", JSON.stringify(e))
-    assert.ok(e.minutes > 90 * 60 && e.minutes < 130 * 60, String(e.minutes))
+  "the user's readings, 2026-12-16 then 12-18/19, stay steady": () => {
+    const fx = n => JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", n), "utf8")).readings
+    const day1 = fx("readings-2026-12-16.json"), day2 = fx("readings-2026-12-18.json")
+    // a day apart, away in between (no charge: 85% then 79%)
+    const off = day1[day1.length - 1].at + 24 * 60 * MIN
+    const all = B.load([...day1, { at: off - MIN, capacity: -1, status: "", present: false }, ...day2.map(r => ({ ...r, at: r.at + off }))])
+    assert.ok(B.estimate(B.load(day1)), "day 1 alone gives an estimate")
+    let shown = null
+    const seen = []
+    all.forEach((r, i) => { shown = B.steady(shown, B.estimate(all.slice(0, i + 1))); if (r.at >= off && shown) seen.push(shown.minutes) })
+    assert.ok(seen.length > 10, String(seen.length))
+    assert.ok(Math.max(...seen) / Math.min(...seen) < 1.5, seen.join(","))
   },
   "follow: mode off never writes": () => {
     let s = F.initialState("#111111")
